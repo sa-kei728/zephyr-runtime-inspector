@@ -248,6 +248,15 @@ class OtherCommandsTest(FakeTargetTest):
         self.assert_reports_error(result)
         self.assertIn("CONFIG_ZRI_BOOT", result[2])
 
+    def test_target_is_rid_of_the_connection_at_once(self):
+        # A reset tells the Target. A normal close would only look like the end of the data.
+        for command, *options in (["boot"], ["watch", "--count", "1"]):
+            with self.subTest(command):
+                host, client = self.serve(boot_messages() + BEAT * (command == "watch"), command, *options)
+                self.assertEqual(finish(host)[0], 0)
+                with self.assertRaises(ConnectionResetError):
+                    client.recv(1)
+
     def test_messages_in_the_wrong_order(self):
         for name, data in {
             "record without its announcement": line(THREAD),
@@ -305,7 +314,7 @@ class ParseTest(unittest.TestCase):
         for changes in (
             {"type": "threads"}, {"id": -1}, {"id": 2**64}, {"id": None}, {"name": 1},
             {"name": "\u001b[2J"}, {"prio": None}, {"prio": 0.5}, {"cycles": -1}, {"cycles": 2**64},
-            {"stack": 0}, {"stack": None}, {"used": -1}, {"used": 1025}, {"used": "684"},
+            {"stack": 0, "used": 0}, {"stack": None}, {"used": -1}, {"used": 1025}, {"used": "684"},
         ):  # fmt: skip
             with self.subTest(changes), self.assertRaises(ProtocolError):
                 parse(line(THREAD, **changes), "thread")

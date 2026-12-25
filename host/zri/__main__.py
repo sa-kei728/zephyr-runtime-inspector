@@ -6,6 +6,7 @@ import itertools
 import math
 import shutil
 import socket
+import struct
 import sys
 from datetime import datetime, timezone
 from fractions import Fraction
@@ -27,6 +28,9 @@ LIMIT_HELP = f"exit with {WORSE} when a time grew by more than both limits (defa
 def connect(args):
     """Show what the Target is. Give its hello and the messages that follow."""
     with socket.create_connection((args.host, args.port)) as connection, connection.makefile("rb") as stream:
+        # Leave with a reset (linger for 0 seconds). When the Target is still sending at a normal close,
+        # the TCP of Zephyr v4.5.1 keeps the connection for about 20 seconds, and it has only a few.
+        connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
         messages = read_messages(stream)
         hello, _ = next(messages)
         print(f"firmware {hello.fw} on {hello.board}", flush=True)
