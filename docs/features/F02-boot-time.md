@@ -22,7 +22,7 @@
 
 ### メッセージ
 
-`proto`を2に上げる。Agentは`hello`の直後、`beat`の前に次を送る。`CONFIG_ZRI_BOOT`が無効なら送らない。
+`proto`を2に上げる(現在の値は[F01](F01-connection.md)を参照)。Agentは`hello`の直後、`beat`の前に次を送る。`CONFIG_ZRI_BOOT`が無効なら送らない。
 
 ```json
 {"type": "boot", "hz": 12000000, "records": 13, "lost": 0, "main": 339419, "ready": null}
@@ -35,7 +35,7 @@
 
 ### Host
 
-- `python3 -m zri boot アドレス [--elf ファイル] [--by-time]`で表示する。F01の表示は`python3 -m zri watch アドレス`に変える。
+- `python3 -m zri boot アドレス [--elf ファイル] [--by-time]`で表示する。結果の保存は[F03](F03-compare.md)で決めている。F01の表示は`python3 -m zri watch アドレス`に変える。
 - 実行順に表示し、`--by-time`を付けると時間のかかった順に表示する。
 - 関数の名前はELFファイルから求める。見つからなければアドレスを表示する。
 - `main()`と利用可能になるまでの時間は、信頼できる最初の時刻から数える。どの処理から数えたかも表示する。
