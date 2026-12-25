@@ -18,7 +18,6 @@ THREAD = {"type": "thread", "id": 1218700, "name": "main", "prio": 0, "cycles": 
 
 
 def sample(cycles, *threads, lost=0):
-    """Return the messages for one look at the threads."""
     announced = line(THREADS, cycles=cycles, records=len(threads), lost=lost)
     return announced + b"".join(line(thread) for thread in threads)
 
@@ -54,7 +53,6 @@ class ThreadsCommandTest(FakeTargetTest):
         return out
 
     def cpu(self, *samples):
-        """Return the name and the CPU use of each thread in the first table."""
         return [(row.name, row.cpu) for row in shown_threads(self.threads(*samples))[0]]
 
     def test_output(self):
@@ -191,7 +189,7 @@ Not recorded: 3 more. Raise CONFIG_ZRI_THREADS_MAX to record them.
         import termios
 
         columns = 60  # the lines that name threads are longer
-        long_name = "a_thread_with_a_name_of_31_bytes"[:31]
+        long_name = "n" * 31  # the longest that Zephyr keeps by default
         full = [thread(long_name, 0, used=1000), thread("other", 0, id=1), thread("third", 0, id=2)]
         samples = [sample(1, *full), sample(2, *full, lost=1), sample(3, thread("last", 1))]
 

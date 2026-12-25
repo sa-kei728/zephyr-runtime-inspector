@@ -119,7 +119,6 @@ def _read_line(stream):
 
 
 def parse(line: bytes, *expected: str) -> Message:
-    """Parse a message, which must have one of the expected types."""
     if not line.endswith(b"\n"):
         raise ProtocolError(f"message is cut off or longer than {MAX_LINE} bytes")
     try:

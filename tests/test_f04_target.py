@@ -100,7 +100,6 @@ class ThreadsTest(unittest.TestCase):
                 self.assertNotIn("STACK LOW", out)
 
     def cpu_use(self, target):
-        """Return the CPU use of each thread in several intervals, by its name and priority."""
         found = defaultdict(list)
         for rows in shown_threads(self.show(target, "threads", "--count", "5")):
             for row in rows:

@@ -112,7 +112,6 @@ THREAD_ROW = re.compile(
 
 
 def shown_threads(output):
-    """Return the threads of each table."""
     tables = re.split(r"^ *CPU +PRIORITY .*$", output, flags=re.MULTILINE)[1:]
     return [
         [
