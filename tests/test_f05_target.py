@@ -1,8 +1,10 @@
-"""F05 with real firmware: schedule_app on native_sim, and in QEMU on the TCP stack of Zephyr."""
+"""F05-1 to F05-6 with real firmware: schedule_app on native_sim, and in QEMU on the TCP stack of Zephyr."""
 
 import json
+import re
 import socket
 import struct
+import sys
 import tempfile
 import time
 import unittest
@@ -11,14 +13,29 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import NamedTuple
 
-from zephyr_target import build, connect, needs_zephyr, reserved_port, start_in_qemu, start_target
+from host_cli import HOST_DIR, finish, run_host, shown_intervals, shown_threads, start_zri
+from zephyr_target import (
+    WORKSPACE,
+    build,
+    connect,
+    needs_zephyr,
+    reserved_port,
+    start_in_qemu,
+    start_target,
+)
 
+sys.path.insert(0, str(HOST_DIR))
+
+from zri.zephyr_tree import ZephyrTree  # noqa: E402
+
+ZEPHYR = WORKSPACE / "zephyr"
 APP = Path(__file__).resolve().parent / "schedule_app"
 BOOT_APP = APP.parent / "boot_app"
 BEAT_INTERVAL_MS = 200
 BUFFER_SIZE = 65536
 IPV4_ADDRESS_SIZE = 20
-FITS_MS, TOO_LONG_MS = 500, 3000  # recordings that fit into the buffer, and that do not
+FITS_MS, TOO_LONG_MS = 500, 2000  # recordings that fit into the buffer, and that do not
+APP_SENDS_TO = "127.0.0.1"
 
 
 class Target(NamedTuple):
@@ -84,16 +101,139 @@ class TraceTest(unittest.TestCase):
                     return board, port, pool.submit(build, board, app, directory, listen, interval, *options)
 
                 ctf = "-DCONFIG_TRACING_CTF=y", "-DCONFIG_TRACING_SYNC=y"
+                no_hog = "-DEXTRA_CFLAGS=-DNO_HOG"
                 builds = [start_build(board, "hog") for board in ("native_sim", "qemu_x86")]
+                builds += [start_build(board, "calm", no_hog) for board in ("native_sim", "qemu_x86")]
                 builds += [start_build("native_sim", "no_trace", *ctf, app=BOOT_APP)]
-                cls.native, cls.qemu, cls.no_trace = (
+                cls.native, cls.qemu, cls.calm_native, cls.calm_qemu, cls.no_trace = (
                     Target(board, port, b.result()) for board, port, b in builds
                 )
-            start_in_qemu(cls, cls.qemu.executable.parent.parent, cls.qemu.port)
+            for target in (cls.qemu, cls.calm_qemu):
+                start_in_qemu(cls, target.executable.parent.parent, target.port)
         cls.targets = cls.native, cls.qemu
 
     def setUp(self):
-        start_target(self, self.native.executable, self.native.port)
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+        for target in (self.native, self.calm_native):
+            start_target(self, target.executable, target.port)
+
+    def show(self, target, command, *options):
+        code, out, err = run_host(target.port, command, *options)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn(f"firmware 0.1.0 on {target.board}\n", out)
+        return out
+
+    def record(self, target, name="trace", ms=FITS_MS):
+        """Save a trace with the Host. Return the output, and the new folder."""
+        folder = self.directory / f"{target.board}_{name}"
+        return self.show(target, "trace", "--save", folder, "--ms", str(ms), "--zephyr", ZEPHYR), folder
+
+    def intervals(self, folder, thread="worker"):
+        code, out, err = finish(start_zri("intervals", folder, thread, "--zephyr", ZEPHYR))
+        self.assertEqual((code, err), (0, ""))
+        return shown_intervals(out)
+
+    def for_perfetto(self, folder):
+        """Return the names of the threads, and the events, in the file for Perfetto."""
+        events = json.loads((folder / "trace.json").read_text())["traceEvents"]
+        threads = {event["args"]["name"] for event in events if event["name"] == "thread_name"}
+        return threads, [event for event in events if event["ph"] != "M"]
+
+    def test_f05_1_trace_with_network_events_is_converted(self):
+        for target in self.targets:
+            with self.subTest(target.board):
+                out, folder = self.record(target)
+                self.assertNotIn("Not recorded", out)
+                threads, events = self.for_perfetto(folder)
+                self.assertLessEqual({"worker", "hog", "main", "zri_agent", "idle"}, threads)
+                addresses = [e["args"]["address"] for e in events if e["name"] == "socket_sendto_enter"]
+                self.assertIn(len(addresses), range(3, 7))
+                self.assertEqual(set(addresses), {APP_SENDS_TO})
+
+    def test_f05_2_interval_of_a_periodic_thread(self):
+        shown = self.intervals(self.record(self.calm_native)[1])
+        self.assertEqual((shown.shortest, shown.average, shown.longest, shown.waited), (10, 10, 10, 0))
+        self.assertIn(shown.starts, (50, 51))
+
+        shown = self.intervals(self.record(self.calm_qemu)[1])
+        self.assertGreater(shown.average, 9.5)
+        self.assertLess(shown.average, 12)
+
+    def test_f05_3_what_delays_a_thread_is_named(self):
+        shown = self.intervals(self.record(self.native)[1])
+        self.assertEqual((shown.shortest, shown.average, shown.longest), (5, 10, 15))
+        self.assertEqual((shown.waited, shown.ran), (5, {"hog": 5}))
+        self.assertAlmostEqual(shown.ended - shown.ready, 5, places=3)
+
+        shown = self.intervals(self.record(self.qemu)[1])
+        self.assertGreater(shown.longest, 14)
+        self.assertGreater(shown.waited, 4.9)
+        self.assertGreater(shown.ran["hog"], 4)  # the interrupts of its time are listed separately
+
+        calm = self.intervals(self.record(self.calm_qemu, "calm")[1])
+        self.assertNotIn("hog", calm.ran)
+
+    def test_f05_4_sending_is_not_in_the_trace(self):
+        # The confirmation of earlier messages may come late, so one short trace shows little.
+        for target in self.targets:
+            for i in range(10):
+                with self.subTest(target.board, i=i):
+                    _, folder = self.record(target, f"quiet{i}", ms=150)
+                    events = ZephyrTree(ZEPHYR).decode(folder)
+                    switches = [(e.name, e.fields["name"]) for e in events if e.name.startswith("thread_switched_")]
+                    # The agent goes to sleep first, and nobody follows it after it wakes up.
+                    self.assertEqual(switches[0], ("thread_switched_out", "zri_agent"))
+                    self.assertEqual(switches[-1], ("thread_switched_in", "zri_agent"))
+                    others = {name for _, name in switches[1:-1]}
+                    self.assertIn("main", others)
+                    # rx_q[0] delivers what main() sends.
+                    self.assertLessEqual(others, {"worker", "hog", "main", "rx_q[0]", "idle"})
+
+                    sent = [e.fields["address"] for e in events if e.name == "socket_sendto_enter"]
+                    self.assertEqual(set(sent), {APP_SENDS_TO})
+                    # Nothing arrives over the network. What main() sends to its own address takes a shortcut.
+                    self.assertNotIn("net_recv_data_enter", {e.name for e in events})
+
+    def test_f05_4_what_arrives_is_in_the_trace(self):
+        peer = Peer(self, self.qemu)
+        peer.send(b"trace %d\n" % FITS_MS)
+        time.sleep(FITS_MS / 1000 / 5)
+        peer.send(b"x")
+        trace, data = peer.next_trace()
+
+        zephyr, folder = ZephyrTree(ZEPHYR), self.directory / "received"
+        zephyr.save(folder, data, trace["address"])
+        self.assertIn("net_recv_data_enter", {e.name for e in zephyr.decode(folder)})
+
+    def test_f05_5_full_buffer(self):
+        for target in self.targets:
+            with self.subTest(target.board):
+                out, folder = self.record(target, ms=TOO_LONG_MS)
+                lost, option = re.search(r"^Not recorded: (\d+) more\. (.+)", out, re.MULTILINE).groups()
+                self.assertGreater(int(lost), 100)
+                self.assertIn(f"CONFIG_ZRI_TRACE_BUFFER_SIZE (now {BUFFER_SIZE})", option)
+                threads, _ = self.for_perfetto(folder)
+                self.assertIn("worker", threads)
+                self.assertGreater(self.intervals(folder).starts, 50)
+
+    def test_f05_6_other_commands_and_more_traces(self):
+        for target in self.targets:
+            with self.subTest(target.board):
+                for i in range(3):
+                    out, folder = self.record(target, f"again{i}", ms=100)
+                    self.assertNotIn("Not recorded", out)
+                    self.assertGreater(self.intervals(folder).starts, 5)
+                    out = self.show(target, "watch", "--count", "2")
+                    self.assertEqual(re.findall(r"^beat (\d+)", out, re.MULTILINE), ["1", "2"])
+                    out = self.show(target, "boot", "--elf", target.executable)
+                    self.assertRegex(out, r"ready: +[\d.]+ ms")
+                    if target.board == "qemu_x86":  # native_sim cannot report its threads
+                        [rows] = shown_threads(self.show(target, "threads", "--count", "1"))
+                        self.assertLessEqual({"worker", "hog"}, {row.name for row in rows})
+                        # Recording needs more of the stack of each thread. A full stack was too small.
+                        self.assertEqual([row.name for row in rows if row.used == row.stack], [])
 
     def test_trace_and_beats_on_one_connection(self):
         for target in self.targets:

@@ -195,7 +195,9 @@ def main():
     )  # fmt: skip
     threads_parser.set_defaults(run=threads)
 
-    trace_parser = commands.add_parser("trace", parents=[target, zephyr], help="record what the threads do, and save it")
+    trace_parser = commands.add_parser(
+        "trace", parents=[target, zephyr], help="record what the threads do, and save it"
+    )
     trace_parser.add_argument("--save", type=Path, metavar="FOLDER", required=True, help="save to this new folder")
     trace_parser.add_argument(
         "--ms", type=recording_time, default=1000, metavar="N", help="record for N ms (default: %(default)s)"
