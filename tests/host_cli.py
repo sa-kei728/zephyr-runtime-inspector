@@ -1,7 +1,9 @@
-"""Runs the real Host command for the F01 tests."""
+"""Runs the real Host command for the tests, and stands in for its Target."""
 
+import socket
 import subprocess
 import sys
+import unittest
 from pathlib import Path
 
 HOST_DIR = Path(__file__).resolve().parent.parent / "host"
@@ -30,3 +32,28 @@ def finish(host):
 
 def run_host(port, *options):
     return finish(start_host(port, *options))
+
+
+class FakeTargetTest(unittest.TestCase):
+    """Gives the Host prepared data instead of a real Target."""
+
+    def setUp(self):
+        self.server = socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(self.server.close)
+        self.server.settimeout(10)
+        self.port = self.server.getsockname()[1]
+
+    def serve(self, data, *options):
+        """Start the Host and send it data. The connection stays open."""
+        host = start_host(self.port, *options)
+        self.addCleanup(host.kill)
+        client, _ = self.server.accept()
+        self.addCleanup(client.close)
+        client.sendall(data)
+        return host, client
+
+    def assert_reports_error(self, result):
+        code, _, err = result
+        self.assertEqual(code, 1, err)
+        self.assertNotEqual(err, "")
+        self.assertNotIn("Traceback", err)

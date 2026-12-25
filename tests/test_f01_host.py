@@ -1,11 +1,10 @@
 """F01 on the Host side, without Zephyr: the command (F01-4) and message parsing."""
 
 import signal
-import socket
 import sys
 import unittest
 
-from host_cli import HOST_DIR, finish, run_host, start_host
+from host_cli import HOST_DIR, FakeTargetTest, finish, run_host
 
 sys.path.insert(0, str(HOST_DIR))
 
@@ -24,28 +23,7 @@ BEAT_2 = b'{"type": "beat", "seq": 2, "uptime_ms": 2000}\n'
 BEAT_3 = b'{"type": "beat", "seq": 3, "uptime_ms": 3000}\n'
 
 
-class CommandTest(unittest.TestCase):
-    def setUp(self):
-        self.server = socket.create_server(("127.0.0.1", 0))
-        self.addCleanup(self.server.close)
-        self.server.settimeout(10)
-        self.port = self.server.getsockname()[1]
-
-    def serve(self, data, *options):
-        """Start the Host and send it data. The connection stays open."""
-        host = start_host(self.port, *options)
-        self.addCleanup(host.kill)
-        client, _ = self.server.accept()
-        self.addCleanup(client.close)
-        client.sendall(data)
-        return host, client
-
-    def assert_reports_error(self, result):
-        code, _, err = result
-        self.assertEqual(code, 1, err)
-        self.assertNotEqual(err, "")
-        self.assertNotIn("Traceback", err)
-
+class CommandTest(FakeTargetTest):
     def test_supported_proto_shows_target_and_beats(self):
         host, _ = self.serve(HELLO + BEAT_1 + BEAT_2 + BEAT_3, "--count", "2")
         code, out, err = finish(host)
