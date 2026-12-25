@@ -22,7 +22,7 @@ from zri.protocol import (  # noqa: E402
     parse_init,
 )
 
-HELLO = b'{"type": "hello", "proto": 2, "fw": "0.1.0", "board": "qemu_cortex_m3"}\n'
+HELLO = b'{"type": "hello", "proto": 3, "fw": "0.1.0", "board": "qemu_cortex_m3", "zephyr": "4.5.1"}\n'
 BEAT = b'{"type": "beat", "seq": 1, "uptime_ms": 1000}\n'
 BOOT = {"type": "boot", "hz": 12000000, "records": 5, "lost": 0, "main": 114000, "ready": 234000}
 # The 32-bit clock wraps around during step 3, which is the first with a trusted time.

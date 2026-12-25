@@ -1,6 +1,6 @@
 # 全体仕様
 
-実装済みなのは、F01の接続部分とF02の起動時間の分析です。実装しながら更新します。
+実装済みなのは、F01の接続部分、F02の起動時間の分析、F03の保存と比較です。実装しながら更新します。
 
 ## 構成
 
@@ -56,4 +56,4 @@ docs/      文書
 scripts/   開発用スクリプト
 ```
 
-TargetとHostの間のメッセージは、[F01](features/F01-connection.md)と[F02](features/F02-boot-time.md)で決めています。
+TargetとHostの間のメッセージは、[F01](features/F01-connection.md)と[F02](features/F02-boot-time.md)で決めています。保存するファイルの形式は[F03](features/F03-compare.md)で決めています。

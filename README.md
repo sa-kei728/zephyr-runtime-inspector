@@ -4,7 +4,7 @@
 
 > Boot-time breakdown, firmware-to-firmware performance comparison, and network-based runtime monitoring for Zephyr RTOS, plus a beginner-friendly guide to existing Zephyr tracing and profiling tools. Unofficial, work in progress.
 
-**Status:** early development. Boot-time breakdown works on `native_sim` over TCP. It has not run on real hardware yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
+**Status:** early development. Boot-time breakdown and firmware comparison work on `native_sim` over TCP. The project has not run on real hardware yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
 
 ## What it will do
 
@@ -37,6 +37,18 @@ python3 -m zri boot 127.0.0.1 --elf ~/zri-demo/zephyr/zephyr.exe
 ```
 
 This lists every initialization step with its time and result. Add `--by-time` to see the slowest first. The demo shows 0 ms for every step, because time does not advance on `native_sim` while normal code runs. Steps that ran before the clock could be trusted show `not measurable` instead of a time.
+
+To find out what got slower after an update, save the boot of each firmware and compare the two files:
+
+```sh
+# With the old firmware running
+python3 -m zri boot 127.0.0.1 --elf ~/zri-demo/zephyr/zephyr.exe --save ~/old.json
+# After you rebuild and start the new firmware
+python3 -m zri boot 127.0.0.1 --elf ~/zri-demo/zephyr/zephyr.exe --save ~/new.json
+python3 -m zri compare ~/old.json ~/new.json
+```
+
+The largest slowdown comes first. `compare` exits with 3 when a time grew by more than both 10% and 1 ms, so a CI job can fail on it. Change the limits with `--limit-percent` and `--limit-ms`.
 
 `python3 -m zri watch 127.0.0.1` checks the connection by showing a message every second.
 

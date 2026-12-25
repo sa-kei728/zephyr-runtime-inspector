@@ -11,14 +11,18 @@ from typing import NamedTuple
 HOST_DIR = Path(__file__).resolve().parent.parent / "host"
 
 
-def start_host(port, command, *options):
+def start_zri(*arguments):
     return subprocess.Popen(
-        [sys.executable, "-m", "zri", command, "127.0.0.1", "--port", str(port), *options],
+        [sys.executable, "-m", "zri", *arguments],
         cwd=HOST_DIR,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
     )
+
+
+def start_host(port, command, *options):
+    return start_zri(command, "127.0.0.1", "--port", str(port), *options)
 
 
 def finish(host):
@@ -34,6 +38,10 @@ def finish(host):
 
 def run_host(port, command, *options):
     return finish(start_host(port, command, *options))
+
+
+def run_compare(old, new, *options):
+    return finish(start_zri("compare", old, new, *options))
 
 
 class Step(NamedTuple):
@@ -59,6 +67,30 @@ def shown_steps(output):
              int(failed) if failed else None)
         for number, level, ms, function, device, failed in STEP.findall(output)
     ]  # fmt: skip
+
+
+class Change(NamedTuple):
+    """A time before and after in the output of the compare command."""
+
+    old: float
+    new: float
+    difference: float
+    percent: str
+    name: str
+    slower: bool
+
+
+CHANGE = re.compile(
+    r"^ *([\d.]+) ms +([\d.]+) ms +([+-][\d.]+) ms +(\S+)  (.+?)(  SLOWER)?$", re.MULTILINE
+)
+
+
+def shown_changes(output):
+    """Return the times of the steps, and then those of main() and ready."""
+    return [
+        Change(float(old), float(new), float(difference), percent, name, bool(slower))
+        for old, new, difference, percent, name, slower in CHANGE.findall(output)
+    ]
 
 
 class FakeTargetTest(unittest.TestCase):

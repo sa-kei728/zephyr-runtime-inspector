@@ -1,4 +1,4 @@
-/* Boots in known times. test_f02_target.py expects the values used here. */
+/* Boots in known times. test_f02_target.py and test_f03_target.py expect these values. */
 
 #include <zephyr/device.h>
 #include <zephyr/init.h>
@@ -22,6 +22,10 @@
 	}
 #endif
 
+#ifndef STEP_PRE_KERNEL_1_MS
+#define STEP_PRE_KERNEL_1_MS 2
+#endif
+
 #define STEP(name, level, ms, result)                                                              \
 	static int name(void)                                                                      \
 	{                                                                                          \
@@ -31,7 +35,7 @@
 	SYS_INIT(name, level, 99)
 
 STEP(step_early, EARLY, 1, 0);
-STEP(step_pre_kernel_1, PRE_KERNEL_1, 2, 0);
+STEP(step_pre_kernel_1, PRE_KERNEL_1, STEP_PRE_KERNEL_1_MS, 0);
 STEP(step_pre_kernel_2, PRE_KERNEL_2, 3, 0);
 STEP(step_post_kernel, POST_KERNEL, 4, -5);
 STEP(step_application, APPLICATION, 5, 0);
