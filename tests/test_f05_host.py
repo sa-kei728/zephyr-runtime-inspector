@@ -4,6 +4,7 @@ import os
 import socket
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -62,10 +63,11 @@ class TraceCommandTest(ZephyrTest):
     def options(self, *more):
         return "--save", self.saved, "--zephyr", self.zephyr, *more
 
-    def trace(self, answer, *options, hello=HELLO):
+    def trace(self, answer, *options, hello=HELLO, delay=0):
         host, client = self.serve(line(hello), "trace", *(options or self.options()))
         with client.makefile("rb") as stream:
             request = stream.readline()
+        time.sleep(delay)
         client.sendall(answer)
         return request, finish(host)
 
@@ -131,6 +133,16 @@ Open {self.saved / "trace.json"} at https://ui.perfetto.dev, or find out why a t
             with self.subTest(ms):
                 host = start_zri("trace", "127.0.0.1", *map(str, self.options(f"--ms={ms}")))
                 self.assertEqual(finish(host)[0], 2)
+
+    def test_silence_while_recording_is_expected(self):
+        options = self.options("--ms", "1000", "--timeout", "0.5")
+        _, (code, _, err) = self.trace(trace_message(EVENTS[0]), *options, delay=1)
+        self.assertEqual((code, err), (0, ""))
+
+    def test_no_answer_after_the_recording(self):
+        host, _ = self.serve(line(HELLO), "trace", *self.options("--ms", "200", "--timeout", "0.3"))
+        self.assert_fails(finish(host), "sent nothing for 0.5 s")
+        self.assertFalse(self.saved.exists())
 
     def test_zephyr_from_the_environment(self):
         os.environ["ZEPHYR_BASE"] = str(self.zephyr)

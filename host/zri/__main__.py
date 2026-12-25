@@ -30,14 +30,24 @@ LIMIT_HELP = f"exit with {WORSE} when a time grew by more than both limits (defa
 @contextlib.contextmanager
 def connect(args):
     """Show what the Target is. Give its hello, the messages that follow, and the connection."""
-    with socket.create_connection((args.host, args.port)) as connection, connection.makefile("rb") as stream:
+    try:
+        connection = socket.create_connection((args.host, args.port), args.timeout)
+    except TimeoutError as error:
+        raise TimeoutError(f"no connection to the Target within {args.timeout:g} s") from error
+    with connection, connection.makefile("rb") as stream:
         # Leave with a reset (linger for 0 seconds). When the Target is still sending at a normal close,
         # the TCP of Zephyr v4.5.1 keeps the connection for about 20 seconds, and it has only a few.
         connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
         messages = read_messages(stream)
-        hello, _ = next(messages)
-        print(f"firmware {hello.fw} on {hello.board}", flush=True)
-        yield hello, messages, connection
+        try:
+            hello, _ = next(messages)
+            print(f"firmware {hello.fw} on {hello.board}", flush=True)
+            yield hello, messages, connection
+        except TimeoutError as error:
+            raise TimeoutError(
+                f"the Target has sent nothing for {connection.gettimeout():g} s. It may have stopped, lost its "
+                "connection, or be busy with another Host. If its beats are further apart, raise --timeout."
+            ) from error
 
 
 def take(count, items):
@@ -109,6 +119,7 @@ def trace(args):
         zephyr.check_version(hello.zephyr)
         print(f"recording for {args.ms} ms", flush=True)
         connection.sendall(f"trace {args.ms}\n".encode())
+        connection.settimeout(args.ms / 1000 + args.timeout)  # the Target is silent while it records
         recorded, data = next(message for message in messages if isinstance(message[0], Trace))
     zephyr.save(args.save, data, recorded.address)
     try:
@@ -163,10 +174,21 @@ def recording_time(text):
     return ms
 
 
+def seconds(text):
+    value = float(text)
+    if not 0 < value <= 86_400:  # false for NaN too
+        raise ValueError
+    return value
+
+
 def main():
     target = argparse.ArgumentParser(add_help=False)
     target.add_argument("host", help="address of the Target")
     target.add_argument("--port", type=int, default=4243, help="default: %(default)s")
+    target.add_argument(
+        "--timeout", type=seconds, default=10.0, metavar="S",
+        help="give up when the Target is silent for S seconds (default: %(default)g)",
+    )  # fmt: skip
 
     zephyr = argparse.ArgumentParser(add_help=False)
     zephyr.add_argument(

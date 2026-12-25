@@ -1,7 +1,8 @@
-"""F01-1, F01-2, F01-3, and F01-5 with the real Target on native_sim."""
+"""F01-1, F01-2, F01-3, F01-5, and F01-6 with the real Target on native_sim."""
 
 import json
 import re
+import signal
 import socket
 import struct
 import tempfile
@@ -116,6 +117,12 @@ class TargetTest(unittest.TestCase):
         self.target.wait()
         connection.close()
         self.start_target()
+
+    def test_f01_6_target_that_stops_running(self):
+        self.target.send_signal(signal.SIGSTOP)
+        code, _, err = run_host(self.port, "watch", "--timeout", "0.5")
+        self.assertEqual(code, 1)
+        self.assertIn("sent nothing for 0.5 s", err)
 
     def test_f01_5_disabled_agent_leaves_no_symbols(self):
         self.assertIn("zri", symbols(self.agent_on).lower())

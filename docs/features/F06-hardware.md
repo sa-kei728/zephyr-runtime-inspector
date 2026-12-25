@@ -26,6 +26,6 @@
 
 ## 未決事項
 
-- 対象の実機。
+- 対象の実機。候補の比較は[issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8)に記録した。決まるまで着手を保留する。
 - 自動化できない確認の結果を、どの形で残すか。
 - UARTとRTTのどちらを先に追加するか。

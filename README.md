@@ -74,7 +74,9 @@ python3 -m zri intervals ~/trace main --zephyr ~/zephyrproject/zephyr
 
 In your own firmware, set `CONFIG_TRACING=y`, `CONFIG_TRACING_CTF=y`, `CONFIG_TRACING_SYNC=y`, and `CONFIG_ZRI_TRACE=y`. `--zephyr` must point to the Zephyr version that the firmware was built with. The recording stays in RAM until it ends, so its length depends on `CONFIG_ZRI_TRACE_BUFFER_SIZE`. If the buffer fills up too early, leave out events that you do not need, for example with `CONFIG_TRACING_SYSCALL=n`: every character that is logged to a UART makes two of them. Each thread needs more stack while recording, up to 172 bytes more in QEMU. Check with `threads` that yours have room.
 
-`python3 -m zri watch 127.0.0.1` checks the connection by showing a message every second.
+`python3 -m zri watch 127.0.0.1` checks the connection by showing a message every second. Every command that connects gives up when the target is silent for 10 seconds; change this with `--timeout`.
+
+The connection has no authentication and no encryption. Anyone who can reach the port can read the reports and start recordings, so enable the agent only in development builds, on a network you trust.
 
 Despite its name, `zephyr.exe` is a Linux executable (ELF). Zephyr uses this name for `native_sim` builds. The `zephyr.elf` next to it is an intermediate file and cannot be run.
 
