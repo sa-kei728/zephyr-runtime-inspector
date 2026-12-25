@@ -16,6 +16,7 @@ from pathlib import Path
 from .boot import report
 from .compare import Limits, compare, render, warnings
 from .elf import ElfError, function_names
+from .intervals import ThreadChoiceError, analyze, render as render_intervals
 from .measurement import from_messages
 from .protocol import Beat, Boot, ProtocolError, Threads, Trace, read_messages
 from .result_file import ResultFileError, from_json, to_json
@@ -126,6 +127,11 @@ def trace(args):
     print(f"  python3 -m zri intervals {args.save} THREAD")
 
 
+def intervals(args):
+    events = zephyr_tree(args).decode(args.folder)
+    print(render_intervals(analyze(events, args.thread)))
+
+
 def read_result(path):
     try:
         return from_json(path.read_bytes())
@@ -196,6 +202,13 @@ def main():
     )
     trace_parser.set_defaults(run=trace)
 
+    intervals_parser = commands.add_parser(
+        "intervals", parents=[zephyr], help="show how regularly a thread runs, and what delayed it"
+    )
+    intervals_parser.add_argument("folder", type=Path, metavar="FOLDER", help="result of trace --save")
+    intervals_parser.add_argument("thread", metavar="THREAD", help="name of the thread, or its ID, such as 0x20000430")
+    intervals_parser.set_defaults(run=intervals)
+
     compare_parser = commands.add_parser("compare", help="show what got slower between two saved results")
     compare_parser.add_argument("old", type=Path, metavar="OLD", help="result of boot --save before the change")
     compare_parser.add_argument("new", type=Path, metavar="NEW", help="result of boot --save after the change")
@@ -208,7 +221,7 @@ def main():
         boot_parser.error("--save needs --elf, because addresses differ in each build")
     try:
         return args.run(args) or 0
-    except (OSError, ProtocolError, ElfError, ResultFileError, ZephyrTreeError) as error:
+    except (OSError, ProtocolError, ElfError, ResultFileError, ThreadChoiceError, ZephyrTreeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
