@@ -89,6 +89,8 @@ python3 scripts/check_docs.py          # requirements, features, tests, and link
 python3 -m unittest discover tests     # tests
 ```
 
+GitHub Actions runs all of them for every pull request and on `main`.
+
 ## Documentation
 
 - [Guide to existing tools](docs/guide/README.md)

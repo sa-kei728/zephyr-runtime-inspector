@@ -89,6 +89,8 @@ python3 scripts/check_docs.py          # 要求、機能、テスト、リンク
 python3 -m unittest discover tests     # テスト
 ```
 
+GitHub Actionsでも、プルリクエストごとと`main`の更新時に、すべてを実行します。
+
 作業を始める前に、[現在の状況](docs/STATUS.md)を読んでください。
 
 ## ドキュメント
