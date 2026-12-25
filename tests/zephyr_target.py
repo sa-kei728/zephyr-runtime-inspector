@@ -3,10 +3,13 @@
 Needs Linux and a Zephyr workspace: ZEPHYR_WORKSPACE, or ~/zephyrproject.
 """
 
+import contextlib
 import os
+import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -22,25 +25,66 @@ def needs_zephyr(test_class):
     return on_linux(has_workspace(test_class))
 
 
-def west(*arguments):
-    """Run west in the workspace and return its output."""
-    result = subprocess.run(
+def start_west(*arguments, **options):
+    return subprocess.Popen(
         ["west", *arguments],
         cwd=WORKSPACE,
         env={**os.environ, "PATH": f"{WORKSPACE}/.venv/bin:{os.environ['PATH']}"},
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        **options,
     )
-    if result.returncode != 0:
-        raise AssertionError(f"west {arguments} failed\n{result.stdout}")
-    return result.stdout
 
 
-def build_native(app, directory, *options):
-    """Build an app for native_sim and return its executable."""
-    west("build", "-b", "native_sim", "-d", directory, app, "--", *options)
-    return directory / "zephyr" / "zephyr.exe"
+def west(*arguments):
+    """Run west in the workspace and return its output."""
+    with start_west(*arguments) as process:
+        output, _ = process.communicate()
+    if process.returncode != 0:
+        raise AssertionError(f"west {arguments} failed\n{output}")
+    return output
+
+
+def build(board, app, directory, *options):
+    """Build an app and return the file to run."""
+    west("build", "-b", board, "-d", directory, app, "--", *options)
+    return directory / "zephyr" / ("zephyr.exe" if board == "native_sim" else "zephyr.elf")
+
+
+def symbols(executable):
+    return subprocess.run(["nm", executable], check=True, capture_output=True, text=True).stdout
+
+
+def run_in_qemu(directory, last_line):
+    """Run a build until it prints last_line, and return the lines before that."""
+    lines = []
+    with start_west("build", "-d", directory, "-t", "run", start_new_session=True) as qemu:
+
+        def stop():
+            # QEMU does not exit by itself, and it is a descendant of west.
+            os.killpg(qemu.pid, signal.SIGKILL)
+
+        watchdog = threading.Timer(30, stop)
+        watchdog.start()
+        try:
+            for line in qemu.stdout:
+                if line.strip() == last_line:
+                    return lines
+                lines.append(line)
+        finally:
+            watchdog.cancel()
+            stop()
+    raise AssertionError(f"QEMU did not print {last_line!r}\n{''.join(lines)}")
+
+
+@contextlib.contextmanager
+def reserved_port():
+    """Give a port that nobody else can take before the block ends."""
+    with socket.socket() as reserved:
+        reserved.bind(("", 0))
+        yield reserved.getsockname()[1]
 
 
 def connect(test, port):

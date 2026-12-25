@@ -23,3 +23,25 @@ config ZRI_AGENT_STACK_SIZE
 	default 2048
 
 endif # ZRI_AGENT
+
+menuconfig ZRI_BOOT
+	bool "Zephyr Runtime Inspector boot recorder"
+	depends on TRACING_USER || TRACING_CTF
+	depends on !BOOTARGS # main() has parameters there
+	help
+	  Record the time and the result of each initialization step, and the
+	  time when main() starts. The application calls zri_app_ready() from
+	  zri/boot.h when it can be used. The agent sends the records to the
+	  Host. The linker must know --wrap, as GNU ld and LLD do.
+
+if ZRI_BOOT
+
+config ZRI_BOOT_RECORDS
+	int "Number of initialization steps to record"
+	range 1 1024
+	default 64
+	help
+	  The steps after these are only counted. On a 32-bit target, each
+	  record takes 20 bytes of RAM.
+
+endif # ZRI_BOOT

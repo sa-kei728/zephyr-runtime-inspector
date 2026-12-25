@@ -1,7 +1,18 @@
+zephyr_include_directories(include)
+
 if(CONFIG_ZRI_AGENT)
   zephyr_library_named(zri_agent)
   zephyr_library_sources(
     src/agent.c
     src/transport_tcp.c
+  )
+endif()
+
+if(CONFIG_ZRI_BOOT)
+  zephyr_library_named(zri_boot)
+  zephyr_library_sources(src/boot.c)
+  # zephyr_ld_options() does not reach the link for native_sim.
+  zephyr_link_libraries(
+    -Wl,--wrap=main,--wrap=sys_trace_sys_init_enter,--wrap=sys_trace_sys_init_exit
   )
 endif()
