@@ -35,14 +35,21 @@
 
 ## 再開の手順
 
-1. リポジトリをcloneする。Linux上のファイルシステム(WSL2なら`~/`以下)に置く。
-2. この文書の「次の一手」を読み、対象の機能仕様を開く。
+1. リポジトリのフォルダーをVS Codeで開く。初めてのPCでは、先にcloneする。
+
+   ```sh
+   git clone https://github.com/sa-kei728/zephyr-runtime-inspector.git
+   ```
+
+2. この文書の「次の一手」を読み、対象の機能仕様を開く。Claude Codeには「STATUS.mdを読んで続きを進めて」と頼めばよい。
 3. 文書に不整合がないことを確かめる。Python 3.12以降があれば動く。
 
    ```sh
    python3 scripts/check_docs.py
    python3 -m unittest discover tests
    ```
+
+Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビルドとテストだけをWSL2のUbuntuで動かす**。`native_sim`がLinuxでしか動かないため。リポジトリのフォルダーで`wsl -d Ubuntu-24.04`を実行すると、同じフォルダーをWSL2側で開ける。Zephyr本体とビルド結果は、読み書きの速いWSL2側(`~/`以下)に置く。
 
 ## 文書の地図
 
@@ -58,4 +65,5 @@
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-25: Windows側で編集し、ビルドとテストはWSL2で動かす形に決定。再開と環境構築の手順を具体化。
 - 2026-12-25: 文書のひな型を作成。Zephyr v4.5.1のソースを読み、Thread Analyzerがnative_simで使えないことなどを確認し、[決定記録](decisions.md)に反映。

@@ -42,12 +42,33 @@ native_simで動くZephyrアプリとHostをTCPでつなぎ、後の機能が使
 
 ## 作業手順
 
-1. **環境を作る。** WSL2のUbuntuで、[公式の導入手順(4.5系)](https://docs.zephyrproject.org/4.5.0/develop/getting_started/index.html)に従う。ただし、取得する版を次のように指定する。
+1. **環境を作る。** WSL2のUbuntu 24.04で実行する。[公式の導入手順(4.5系)](https://docs.zephyrproject.org/4.5.0/develop/getting_started/index.html)に、版の指定を加えたもの。まだ実行していない。
+
+   パッケージを入れる。パスワードの入力が必要なので、自分の端末で実行する。
 
    ```sh
-   west init -m https://github.com/zephyrproject-rtos/zephyr --mr v4.5.1 ~/zephyrproject
+   sudo apt update
+   sudo apt install --no-install-recommends git cmake ninja-build gperf \
+     ccache dfu-util device-tree-compiler wget python3-dev python3-venv python3-tk \
+     xz-utils file make gcc gcc-multilib g++-multilib libsdl2-dev libmagic1
    ```
 
+   Zephyr本体とSDKを`~/zephyrproject`に入れる。ダウンロード量が多く、時間がかかる。
+
+   ```sh
+   python3 -m venv ~/zephyrproject/.venv
+   source ~/zephyrproject/.venv/bin/activate
+   pip install west
+   west init -m https://github.com/zephyrproject-rtos/zephyr --mr v4.5.1 ~/zephyrproject
+   cd ~/zephyrproject
+   west update
+   west packages pip --install
+   west zephyr-export
+   cd zephyr
+   west sdk install
+   ```
+
+   新しい端末を開くたびに、`source ~/zephyrproject/.venv/bin/activate`を実行する。
 2. **公式サンプルで通信を確かめる。** `~/zephyrproject/zephyr`で実行する。
 
    ```sh
