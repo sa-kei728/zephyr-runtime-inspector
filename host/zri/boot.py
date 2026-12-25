@@ -38,7 +38,7 @@ def report(boot: Boot, inits: list[Init], names: dict[int, str], by_time: bool) 
     lines.append(f"ready:  {reached(boot.ready, 'zri_app_ready() has not been called')}")
     if origin:
         number, init = origin
-        lines.append(f"Both are counted from the start of step {number} ({name(init)}), not from power-on.")
+        lines.append(f"Counted from the start of step {number} ({name(init)}), not from power-on.")
     return "\n".join(lines)
 
 

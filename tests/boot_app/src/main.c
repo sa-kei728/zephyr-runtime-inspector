@@ -57,12 +57,14 @@ static int print(const char *data, size_t len)
 int main(void)
 {
 	SPEND_MS(7);
+#ifndef NEVER_READY
+	zri_app_ready();
+	SPEND_MS(1);
+	zri_app_ready();
+#endif
 #ifndef CONFIG_ZRI_AGENT
 	zri_boot_report(print);
 	printk("end of report\n");
 #endif
-	zri_app_ready();
-	SPEND_MS(1);
-	zri_app_ready();
 	return 0;
 }

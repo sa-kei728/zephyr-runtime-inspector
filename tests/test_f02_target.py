@@ -55,10 +55,11 @@ class BootTest(FakeTargetTest):
         with reserved_port() as cls.target_port, ThreadPoolExecutor() as pool:
             port = f"-DCONFIG_ZRI_AGENT_TCP_PORT={cls.target_port}"
             small = f"-DCONFIG_ZRI_BOOT_RECORDS={RECORDS_WHEN_SMALL}"
+            never_ready = "-DEXTRA_CFLAGS=-DNEVER_READY"
             builds = [
                 start_build("native_sim", "user", port, *USER),
                 start_build("native_sim", "ctf", port, *CTF),
-                start_build("native_sim", "small", port, small, *USER),
+                start_build("native_sim", "small", port, small, never_ready, *USER),
                 start_build("qemu_cortex_m3", "cortex_m3", *USER),
                 start_build("qemu_x86", "x86", *USER),
             ]
@@ -134,8 +135,8 @@ class BootTest(FakeTargetTest):
         self.assertIn("step 1 (step_early)", out)
 
     def test_f02_4_ready_has_not_been_called(self):
-        out = self.boot_in_qemu(self.cortex_m3)
-        self.assertRegex(out, r"main\(\): +[\d.]+ ms")
+        out = self.boot(self.small)
+        self.assertRegex(out, r"main\(\): +15\.000 ms")
         self.assertRegex(out, r"ready: +zri_app_ready\(\) has not been called")
 
     def test_f02_5_lost_steps_are_counted(self):
@@ -157,6 +158,8 @@ class BootTest(FakeTargetTest):
         for step in steps:
             before_the_kernel = step.level in ("EARLY", "PRE_KERNEL_1", "PRE_KERNEL_2")
             self.assertEqual(step.ms is None, before_the_kernel, step)
+        self.assertRegex(out, r"main\(\): +[\d.]+ ms")
+        self.assertRegex(out, r"ready: +[\d.]+ ms")
         first = next(step for step in steps if step.ms is not None)
         self.assertIn(f"from the start of step {first.number} ({first.function})", out)
 
