@@ -4,7 +4,7 @@
 
 Zephyr has many tools for looking inside a running system, and each one has different requirements. Start from what you want to know.
 
-> The commands in this guide come from the official documents of Zephyr v4.5.1 and of each tool. We have not run them ourselves yet.
+> The commands in this guide come from the official documents of Zephyr v4.5.1 and of each tool. We ran them on WSL2 with `native_sim` and QEMU on 2026-12-26. Nobody has run the steps for real hardware yet, and each page says which ones they are.
 
 ## Pick a tool
 

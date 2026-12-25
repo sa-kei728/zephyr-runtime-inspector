@@ -4,7 +4,7 @@
 
 Thread Analyzerは、Zephyrに付属する機能です。すべてのスレッドのスタック使用量とCPU使用率を、コンソールに表示します。アプリのコードを変更せずに使えます。
 
-> Zephyr v4.5.1の公式文書に基づいています。手元ではまだ実行していません。
+> Zephyr v4.5.1の公式文書に基づいています。2026-12-26にQEMUで実行して確かめました。実機では実行していません。
 
 ## 向いていること
 
@@ -25,18 +25,22 @@ west build -p -b qemu_x86 samples/synchronization -- \
 west build -t run
 ```
 
+サンプル自身の出力も間に混ざります。QEMUを終了するには、`Ctrl+A`に続けて`X`を押します。
+
 自分のアプリで使う場合は、同じ設定を`prj.conf`に書きます。`CONFIG_QEMU_ICOUNT=n`はQEMUで動かすときだけ必要です。
 
 ## 結果の読み方
 
 ```text
-thread_a            : STACK: unused 648 usage 376 / 1024 (36 %); CPU: 9 %
+ thread_a            : STACK: unused  640 usage  384 / 1024 ( 37 %); CPU:   8 %
+                     : Total CPU cycles used: 90214068
 ```
 
-このスレッドは、1024バイトのスタックのうち最大で376バイトを使い、CPUを9%使っています。
+このスレッドは、1024バイトのスタックのうち最大で384バイトを使い、CPUを8%使っています。
 
 - スタックの値は、**これまでの最大使用量**です。アプリの負荷が高い処理を一通り動かしてから判断してください。
-- `thread_analyzer`というスレッドは、このツール自身です。使用率が100%に近い場合は、`CONFIG_THREAD_ANALYZER_AUTO_STACK_SIZE`を増やします。
+- `thread_analyzer`はこのツール自身、`idle`は何も動いていなかった時間、`ISR0`は割り込み用のスタックです。
+- `thread_analyzer`のスタックの使用率も確かめてください。100%に近い場合は、`CONFIG_THREAD_ANALYZER_AUTO_STACK_SIZE`を増やします。
 
 ## 次の一歩
 

@@ -4,7 +4,7 @@
 
 [ZView](https://github.com/wkhadgar/zview) shows threads and kernel objects live in your terminal, like `htop` for Zephyr. It reads the target's memory through a debug probe, so you add no code to the firmware.
 
-> Taken from the ZView README (v0.34.0) and the official documents. We have not run these commands ourselves yet.
+> Taken from the ZView README (v0.34.0) and the official documents. We ran the steps for QEMU on 2026-12-26. Nobody has run the steps for a debug probe yet.
 
 ## Good for
 
@@ -28,16 +28,36 @@ You need a debug probe supported by J-Link, pyOCD, or nrfutil, or a GDB server s
          west-commands: scripts/west-commands.yml
    ```
 
-2. Fetch ZView, then build and flash your application. The `zview` snippet turns on the options that ZView uses.
+2. Fetch ZView.
 
    ```sh
    west update zview
+   ```
+
+3. Build an application and look at it. The `zview` snippet turns on the options that ZView uses.
+
+   **Without hardware**, use QEMU. Run this in the `zephyr` folder of your workspace:
+
+   ```sh
+   # Terminal 1: build a sample, and start QEMU with a GDB server
+   west build -p -b qemu_x86 -S zview samples/synchronization
+   west debugserver
+
+   # Terminal 2
+   west zview live -r gdb -t localhost:1234
+   ```
+
+   The sample starts only when ZView connects, so the first list can be empty. If you see `No threads found in the kernel`, press `R` (capital). `r`, which the screen suggests, did not help when we tried it. QEMU accepts only one connection at a time. To leave QEMU, press `Ctrl+A`, then `X`.
+
+   **With a debug probe**, ZView finds the probe and the target in the build folder:
+
+   ```sh
    west build -p -b <board> -S zview <app>
    west flash
    west zview
    ```
 
-In the terminal, press `?` for help, `Enter` for details, and `k` for kernel objects.
+In ZView, press `?` for help, `Enter` for details, and `k` for kernel objects. Press `q` twice to quit.
 
 ## Read the result
 
@@ -48,7 +68,13 @@ In the terminal, press `?` for help, `Enter` for details, and `k` for kernel obj
 
 ## Next step
 
-- To keep a record, use `west zview record` and `west zview replay`.
+- To keep a record, close ZView and use `record`. Do this after ZView has shown the threads once, or the record may have none. `replay` shows it later without the target, but still needs the build folder. With QEMU:
+
+  ```sh
+  west zview record -r gdb -t localhost:1234 -o rec.ndjson.gz --duration 30
+  west zview replay -i rec.ndjson.gz
+  ```
+
 - To see what happens between samples, use [Tracing](tracing.md).
 
 Official documents: [ZView README](https://github.com/wkhadgar/zview), [ZView in the Zephyr documentation](https://docs.zephyrproject.org/latest/develop/manifest/external/zview.html)

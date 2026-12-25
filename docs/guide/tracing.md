@@ -4,7 +4,7 @@
 
 Tracing records what the kernel does, such as thread switches, interrupts, and waiting on semaphores. You then look at the record as a timeline. This page uses CTF (Common Trace Format), which works without special hardware or paid tools.
 
-> Taken from the official documents of Zephyr v4.5.1. We have not run these commands ourselves yet.
+> Taken from the official documents of Zephyr v4.5.1. We ran the commands on `native_sim` on 2026-12-26. We have not opened a trace in Trace Compass or on the Perfetto website, and have not tried real hardware.
 
 ## Good for
 
@@ -27,7 +27,7 @@ You need Linux or WSL2. Run this in the `zephyr` folder of your workspace.
 2. Put the trace next to the `metadata` file, which describes its format.
 
    ```sh
-   mkdir ctf
+   mkdir -p ctf
    mv channel0_0 ctf/
    cp subsys/tracing/ctf/tsdl/metadata ctf/
    ```
@@ -35,7 +35,7 @@ You need Linux or WSL2. Run this in the `zephyr` folder of your workspace.
 3. View it in one of these ways.
 
    ```sh
-   # In the terminal
+   # In the terminal (press q to quit)
    ./scripts/tracing/trace_viewer.py ctf/channel0_0
 
    # In the browser: convert, then open trace.json at https://ui.perfetto.dev
