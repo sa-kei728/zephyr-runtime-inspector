@@ -78,6 +78,9 @@ class CommandTest(unittest.TestCase):
 
     @unittest.skipIf(sys.platform == "win32", "Windows cannot send SIGINT to one process")
     def test_ctrl_c_exits_cleanly(self):
+        # A shell starts background jobs with SIGINT ignored, and the Host would inherit that.
+        previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, previous)
         host, _ = self.serve(HELLO + BEAT_1)
         while "beat 1" not in host.stdout.readline():
             self.assertIsNone(host.poll())
