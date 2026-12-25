@@ -6,7 +6,6 @@
 #ifndef ZRI_TRANSPORT_H
 #define ZRI_TRANSPORT_H
 
-#include <stdbool.h>
 #include <stddef.h>
 
 int zri_transport_listen(void);
@@ -16,8 +15,11 @@ int zri_transport_accept(void);
 
 int zri_transport_send(const char *data, size_t len);
 
-/* Returns true as soon as the peer is gone, or false after timeout_ms. */
-bool zri_transport_wait_closed(int timeout_ms);
+/*
+ * Waits for data from the peer. Returns how many bytes it has put into the
+ * buffer, 0 when none came within timeout_ms, or -errno when the peer is gone.
+ */
+int zri_transport_receive(char *buffer, size_t size, int timeout_ms);
 
 void zri_transport_close(void);
 

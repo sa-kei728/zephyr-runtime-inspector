@@ -16,7 +16,10 @@ from zri.protocol import (  # noqa: E402
     parse,
 )
 
-HELLO = b'{"type": "hello", "proto": 4, "fw": "0.1.0", "board": "native_sim", "zephyr": "4.5.1"}\n'
+HELLO = (
+    b'{"type": "hello", "proto": 5, "fw": "0.1.0", "board": "native_sim", "zephyr": "4.5.1", '
+    b'"trace_buffer": null}\n'
+)
 BEAT_1 = b'{"type": "beat", "seq": 1, "uptime_ms": 1000}\n'
 BEAT_2 = b'{"type": "beat", "seq": 2, "uptime_ms": 2000}\n'
 BEAT_3 = b'{"type": "beat", "seq": 3, "uptime_ms": 3000}\n'
@@ -34,10 +37,10 @@ class CommandTest(FakeTargetTest):
         self.assertNotIn("beat 3", out)
 
     def test_f01_4_unsupported_proto_is_an_error(self):
-        host, _ = self.serve(HELLO.replace(b'"proto": 4', b'"proto": 3') + BEAT_1, "watch")
+        host, _ = self.serve(HELLO.replace(b'"proto": 5', b'"proto": 4') + BEAT_1, "watch")
         result = finish(host)
         self.assert_reports_error(result)
-        self.assertIn("protocol 3", result[2])
+        self.assertIn("protocol 4", result[2])
         self.assertNotIn("beat", result[1])
 
     def test_malformed_message_is_an_error(self):
@@ -68,7 +71,10 @@ class CommandTest(FakeTargetTest):
 
 class ParseTest(unittest.TestCase):
     def test_messages_from_the_specification(self):
-        self.assertEqual(parse(HELLO, "hello"), Hello(fw="0.1.0", board="native_sim", zephyr="4.5.1"))
+        self.assertEqual(
+            parse(HELLO, "hello"),
+            Hello(fw="0.1.0", board="native_sim", zephyr="4.5.1", trace_buffer=None),
+        )
         self.assertEqual(parse(BEAT_1, "beat"), Beat(seq=1, uptime_ms=1000))
 
     def test_unknown_keys_are_ignored(self):
@@ -76,14 +82,14 @@ class ParseTest(unittest.TestCase):
 
     def test_unsupported_proto_wins_over_other_differences(self):
         with self.assertRaises(UnsupportedProtocol):
-            parse(b'{"type": "hello", "proto": 3}\n', "hello")
+            parse(b'{"type": "hello", "proto": 4}\n', "hello")
 
     def test_malformed_hello(self):
         for line in (
             BEAT_1,
-            HELLO.replace(b'"proto": 4, ', b""),
-            HELLO.replace(b'"proto": 4', b'"proto": "4"'),
-            HELLO.replace(b'"proto": 4', b'"proto": true'),
+            HELLO.replace(b'"proto": 5, ', b""),
+            HELLO.replace(b'"proto": 5', b'"proto": "5"'),
+            HELLO.replace(b'"proto": 5', b'"proto": true'),
             HELLO.replace(b'"fw": "0.1.0", ', b""),
             HELLO.replace(b'"0.1.0"', b"1"),
             HELLO.replace(b', "zephyr": "4.5.1"', b""),

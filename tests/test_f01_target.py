@@ -16,7 +16,8 @@ from zephyr_target import build, connect, needs_zephyr, reserved_port, start_tar
 APP = Path(__file__).resolve().parent.parent / "target" / "app"
 
 BEAT_INTERVAL_MS = 100
-HELLO = {"type": "hello", "proto": 4, "fw": "0.1.0", "board": "native_sim", "zephyr": "4.5.1"}
+HELLO = {"type": "hello", "proto": 5, "fw": "0.1.0", "board": "native_sim", "zephyr": "4.5.1",
+         "trace_buffer": None}  # fmt: skip
 
 
 def seqs(output):

@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import BinaryIO
 
-PROTO = 4
+PROTO = 5
 MAX_LINE = 4096
 
 INIT_LEVELS = ("EARLY", "PRE_KERNEL_1", "PRE_KERNEL_2", "POST_KERNEL", "APPLICATION", "SMP")
@@ -18,6 +18,7 @@ INT32 = range(-(2**31), 2**31)
 UINT64 = range(2**64)
 ADDRESS = UINT64
 STACK = range(1, 2**32)
+TRACE_BUFFER = range(1, 2**26 + 1)  # up to the largest CONFIG_ZRI_TRACE_BUFFER_SIZE
 
 
 class ProtocolError(Exception):
@@ -33,6 +34,7 @@ class Hello:
     fw: str
     board: str
     zephyr: str
+    trace_buffer: int | None  # bytes. None: the firmware cannot record a trace
 
 
 @dataclass(frozen=True)
@@ -138,6 +140,7 @@ def _hello(message):
         fw=field(message, "fw", str),
         board=field(message, "board", str),
         zephyr=field(message, "zephyr", str),
+        trace_buffer=or_none(number, message, "trace_buffer", TRACE_BUFFER),
     )
 
 

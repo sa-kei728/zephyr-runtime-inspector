@@ -48,22 +48,20 @@ int zri_transport_send(const char *data, size_t len)
 	return 0;
 }
 
-bool zri_transport_wait_closed(int timeout_ms)
+int zri_transport_receive(char *buffer, size_t size, int timeout_ms)
 {
 	struct zsock_pollfd pollfd = {.fd = peer, .events = ZSOCK_POLLIN};
-	const int64_t end = k_uptime_get() + timeout_ms;
-	int64_t left;
-	char ignored[32];
+	const int ready = zsock_poll(&pollfd, 1, timeout_ms);
+	ssize_t received;
 
-	while ((left = end - k_uptime_get()) > 0) {
-		int ready = zsock_poll(&pollfd, 1, (int)left);
-
-		if (ready < 0 ||
-		    (ready > 0 && zsock_recv(peer, ignored, sizeof(ignored), 0) <= 0)) {
-			return true;
-		}
+	if (ready <= 0) {
+		return ready < 0 ? -errno : 0;
 	}
-	return false;
+	received = zsock_recv(peer, buffer, size, 0);
+	if (received == 0) {
+		return -ENOTCONN;
+	}
+	return received < 0 ? -errno : (int)received;
 }
 
 void zri_transport_close(void)

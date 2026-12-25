@@ -13,9 +13,10 @@
 
 LOG_MODULE_REGISTER(zri_agent);
 
-static const char hello[] = "{\"type\": \"hello\", \"proto\": 4, \"fw\": \"" APP_VERSION_STRING
+static const char hello[] = "{\"type\": \"hello\", \"proto\": 5, \"fw\": \"" APP_VERSION_STRING
 			    "\", \"board\": \"" CONFIG_BOARD
-			    "\", \"zephyr\": \"" KERNEL_VERSION_STRING "\"}\n";
+			    "\", \"zephyr\": \"" KERNEL_VERSION_STRING
+			    "\", \"trace_buffer\": null}\n";
 
 #ifdef CONFIG_ZRI_AGENT_PRIORITY_OVERRIDE
 #define AGENT_PRIORITY CONFIG_ZRI_AGENT_PRIORITY
@@ -27,6 +28,23 @@ static const char hello[] = "{\"type\": \"hello\", \"proto\": 4, \"fw\": \"" APP
 static int report_threads(void)
 {
 	return IS_ENABLED(CONFIG_ZRI_THREADS) ? zri_threads_report(zri_transport_send) : 0;
+}
+
+/* Returns 0 after timeout_ms, or -errno as soon as the peer is gone. */
+static int wait_for_beat(int timeout_ms)
+{
+	const int64_t end = k_uptime_get() + timeout_ms;
+	int64_t left;
+	char ignored[32];
+
+	while ((left = end - k_uptime_get()) > 0) {
+		int received = zri_transport_receive(ignored, sizeof(ignored), (int)left);
+
+		if (received < 0) {
+			return received;
+		}
+	}
+	return 0;
 }
 
 static void serve_peer(void)
@@ -41,7 +59,7 @@ static void serve_peer(void)
 	if (err == 0) {
 		err = report_threads();
 	}
-	while (err == 0 && !zri_transport_wait_closed(CONFIG_ZRI_AGENT_BEAT_INTERVAL_MS)) {
+	while (err == 0 && wait_for_beat(CONFIG_ZRI_AGENT_BEAT_INTERVAL_MS) == 0) {
 		seq++;
 		snprintk(beat, sizeof(beat),
 			 "{\"type\": \"beat\", \"seq\": %" PRIu32 ", \"uptime_ms\": %" PRId64 "}\n",
