@@ -101,7 +101,7 @@ def _who_ran(events, start, end):
     """Return how long each thread, and all interrupts together, had the CPU between two events."""
     ran = Counter()
     thread = None
-    interrupts = 0  # how many are nested
+    interrupts = 0
     for event, following in pairwise(events):
         if event.name == SWITCHED_IN:
             thread = event.fields["thread_id"]

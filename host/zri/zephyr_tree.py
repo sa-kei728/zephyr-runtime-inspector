@@ -11,7 +11,7 @@ METADATA = "subsys/tracing/ctf/tsdl/metadata"
 DECODER = "scripts/tracing/trace_viewer.py"
 CONVERTER = "scripts/tracing/ctf2perfetto.py"
 
-# The files of a saved trace. The converter looks for the metadata next to the data.
+# The converter looks for the metadata next to the data.
 SAVED_DATA = "channel0_0"
 SAVED_METADATA = "metadata"
 SAVED_FOR_PERFETTO = "trace.json"
@@ -64,7 +64,6 @@ class ZephyrTree:
         return [Event(event.ts, event.name, _printable(event.fields)) for event in events]
 
     def convert(self, folder: Path) -> None:
-        """Write the file for Perfetto next to the data."""
         folder = folder.resolve()  # does not look like an option
         command = [sys.executable, self.root / CONVERTER, folder / SAVED_DATA, "-o", folder / SAVED_FOR_PERFETTO]
         result = subprocess.run(command, capture_output=True, text=True)

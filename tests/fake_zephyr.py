@@ -1,6 +1,7 @@
 """Stands in for the source tree of Zephyr, and writes CTF data in the format that it describes."""
 
 import struct
+import zlib
 
 VERSION = """\
 VERSION_MAJOR = 4
@@ -146,10 +147,14 @@ def isr(us, event_id):
     return struct.pack("<QH", us * 1000, event_id)
 
 
+def id_of(name):
+    return zlib.crc32(name.encode())
+
+
 def on_thread(us, event_id, name, thread_id=None):
     """Return an event about a thread. Without an ID, each name has its own."""
     if thread_id is None:
-        thread_id = 0x1000 + sum(name.encode())
+        thread_id = id_of(name)
     return struct.pack("<QHI20s", us * 1000, event_id, thread_id, name.encode())
 
 

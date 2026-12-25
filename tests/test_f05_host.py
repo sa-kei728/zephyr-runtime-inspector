@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from fake_zephyr import CONVERTER, VERSION, bind, isr, make_tree, ready, switched_in, switched_out
+from fake_zephyr import CONVERTER, VERSION, bind, id_of, isr, make_tree, ready, switched_in, switched_out
 from host_cli import HOST_DIR, FakeTargetTest, finish, run_host, shown_intervals, start_zri
 from test_f02_host import BEAT, line
 from test_f04_host import THREAD, THREADS
@@ -41,8 +41,6 @@ def trace_message(data, **changes):
 
 
 class ZephyrTest(FakeTargetTest):
-    """Has a tree of Zephyr, and a place for a trace."""
-
     def setUp(self):
         super().setUp()
         directory = tempfile.TemporaryDirectory()
@@ -65,7 +63,6 @@ class TraceCommandTest(ZephyrTest):
         return "--save", self.saved, "--zephyr", self.zephyr, *more
 
     def trace(self, answer, *options, hello=HELLO):
-        """Run the trace command. The Target answers once it has got the request. Return that and the result."""
         host, client = self.serve(line(hello), "trace", *(options or self.options()))
         with client.makefile("rb") as stream:
             request = stream.readline()
@@ -237,10 +234,9 @@ Open {self.saved / "trace.json"} at https://ui.perfetto.dev, or find out why a t
 
 
 def event(ms, name, thread=None):
-    """Return an event about a thread, given by its name or by its name and ID."""
     if thread is None:
         return Event(round(ms * 1_000_000), name, {})
-    name_of_thread, thread_id = thread if isinstance(thread, tuple) else (thread, 0x1000 + sum(thread.encode()))
+    name_of_thread, thread_id = thread if isinstance(thread, tuple) else (thread, id_of(thread))
     return Event(round(ms * 1_000_000), name, {"thread_id": thread_id, "name": name_of_thread})
 
 
@@ -442,7 +438,7 @@ The longest ended at 12.000 ms. The thread was ready at 8.000 ms, and waited 4.0
 
         os.environ["ZEPHYR_BASE"] = str(self.zephyr)
         self.assertEqual(self.intervals(self.saved, "worker"), (code, out, err))
-        self.assertEqual(self.intervals(self.saved, hex(0x1000 + sum(b"worker"))), (code, out, err))
+        self.assertEqual(self.intervals(self.saved, hex(id_of("worker"))), (code, out, err))
 
     def test_fewer_than_two_starts_is_not_an_error(self):
         self.save(switched_in(1000, "worker"))
