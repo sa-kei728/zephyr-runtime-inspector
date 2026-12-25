@@ -119,7 +119,7 @@ def render(comparison: Comparison) -> str:
         return [f"{show_ms(boot.step_ms(step)):>14}  {show_step(step)}" for step in chosen]
 
     names = ", ".join(change.name for change in slower)
-    allowed = f"{_number(limits.percent)}% and {_number(limits.ms)} ms"
+    allowed = f"{show_number(limits.percent)}% and {show_number(limits.ms)} ms"
     verdict = [f"SLOWER by more than {allowed}: {names}" if slower else f"Nothing is slower by more than {allowed}."]
     if comparison.no_longer_ready:
         verdict.append("NOT READY: NEW was saved before zri_app_ready() was called, or it is never called.")
@@ -159,5 +159,5 @@ def _result(old, new):
     return f"  {new.name}: {old.result} -> {new.result}{mark}"
 
 
-def _number(value):
+def show_number(value):
     return f"{float(value):.15g}"

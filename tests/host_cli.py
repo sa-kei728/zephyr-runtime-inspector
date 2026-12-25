@@ -11,11 +11,11 @@ from typing import NamedTuple
 HOST_DIR = Path(__file__).resolve().parent.parent / "host"
 
 
-def start_zri(*arguments):
+def start_zri(*arguments, stdout=subprocess.PIPE):
     return subprocess.Popen(
         [sys.executable, "-m", "zri", *arguments],
         cwd=HOST_DIR,
-        stdout=subprocess.PIPE,
+        stdout=stdout,
         stderr=subprocess.PIPE,
         text=True,
     )
@@ -91,6 +91,37 @@ def shown_changes(output):
         Change(float(old), float(new), float(difference), percent, name, bool(slower))
         for old, new, difference, percent, name, slower in CHANGE.findall(output)
     ]
+
+
+class ThreadRow(NamedTuple):
+    """A thread in the output of the threads command."""
+
+    cpu: float | None  # percent. None: unknown
+    priority: int
+    used: int | None  # None: not measurable
+    percent: float | None
+    stack: int
+    name: str
+    stack_low: bool
+
+
+THREAD_ROW = re.compile(
+    r"^ *(?:-|([\d.]+)%) +(-?\d+) +(?:not measurable|(\d+) \(([\d.]+)%\)) +(\d+)  (.+?)(  STACK LOW)?$",
+    re.MULTILINE,
+)
+
+
+def shown_threads(output):
+    """Return the threads of each table."""
+    tables = re.split(r"^ *CPU +PRIORITY .*$", output, flags=re.MULTILINE)[1:]
+    return [
+        [
+            ThreadRow(float(cpu) if cpu else None, int(priority), int(used) if used else None,
+                      float(percent) if percent else None, int(stack), name, bool(low))
+            for cpu, priority, used, percent, stack, name, low in THREAD_ROW.findall(table)
+        ]
+        for table in tables
+    ]  # fmt: skip
 
 
 class FakeTargetTest(unittest.TestCase):
