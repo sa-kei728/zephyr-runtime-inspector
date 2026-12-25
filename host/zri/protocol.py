@@ -1,4 +1,4 @@
-"""Messages from the Target, one JSON object per line.
+"""Messages from the Target, one JSON object per line. The data of a trace follows its message.
 
 Everything received from the network is checked here.
 """
@@ -19,6 +19,7 @@ UINT64 = range(2**64)
 ADDRESS = UINT64
 STACK = range(1, 2**32)
 TRACE_BUFFER = range(1, 2**26 + 1)  # up to the largest CONFIG_ZRI_TRACE_BUFFER_SIZE
+ADDRESS_SIZE = range(1, 2**8)
 
 
 class ProtocolError(Exception):
@@ -90,27 +91,48 @@ class Thread:
     used: int | None  # None: not measurable
 
 
-Message = Hello | Beat | Boot | Init | Threads | Thread
+@dataclass(frozen=True)
+class Trace:
+    """A recording. As many bytes of CTF data follow."""
+
+    bytes: int
+    lost: int  # events after the buffer of the Target was full
+    address: int  # bytes that a network address takes in the data
+
+
+Message = Hello | Beat | Boot | Init | Threads | Thread | Trace
 
 # The order of the messages: what may come next, after the records that a message announces.
 NEXT = {
-    Hello: ("boot", "threads", "beat"),
-    Boot: ("threads", "beat"),
-    Threads: ("beat",),
-    Beat: ("threads", "beat"),
+    Hello: ("boot", "threads", "beat", "trace"),
+    Boot: ("threads", "beat", "trace"),
+    Threads: ("beat", "trace"),
+    Beat: ("threads", "beat", "trace"),
+    Trace: ("beat",),
 }
 RECORDS = {Boot: "init", Threads: "thread"}
 
 
-def read_messages(stream: BinaryIO) -> Iterator[tuple[Message, list[Message]]]:
-    """Give each message, from the hello on, with the records that it announces."""
-    expected = ("hello",)
+def read_messages(stream: BinaryIO) -> Iterator[tuple[Message, list[Message] | bytes]]:
+    """Give each message, from the hello on, with the records or the data that it announces."""
+    message = hello = parse(_read_line(stream), "hello")
+    yield hello, []
     while True:
-        message = parse(_read_line(stream), *expected)
-        record = RECORDS.get(type(message))
-        records = [parse(_read_line(stream), record) for _ in range(message.records)] if record else []
-        yield message, records
-        expected = NEXT[type(message)]
+        message = parse(_read_line(stream), *NEXT[type(message)])
+        if isinstance(message, Trace):
+            yield message, _read_data(stream, message.bytes, hello.trace_buffer or 0)
+        else:
+            record = RECORDS.get(type(message))
+            yield message, [parse(_read_line(stream), record) for _ in range(message.records)] if record else []
+
+
+def _read_data(stream, size, limit):
+    if size > limit:
+        raise ProtocolError(f"the trace has {size} bytes, but the Target has a buffer of only {limit}")
+    data = stream.read(size)
+    if len(data) < size:
+        raise ConnectionError("the Target closed the connection")
+    return data
 
 
 def _read_line(stream):
@@ -188,6 +210,14 @@ def _thread(message):
     )
 
 
+def _trace(message):
+    return Trace(
+        bytes=number(message, "bytes", UINT32),
+        lost=number(message, "lost", UINT32),
+        address=number(message, "address", ADDRESS_SIZE),
+    )
+
+
 PARSERS = {
     "hello": _hello,
     "boot": _boot,
@@ -195,6 +225,7 @@ PARSERS = {
     "threads": _threads,
     "thread": _thread,
     "beat": _beat,
+    "trace": _trace,
 }
 
 
