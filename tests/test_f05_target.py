@@ -185,8 +185,11 @@ class TraceTest(unittest.TestCase):
                 with self.subTest(target.board, i=i):
                     _, folder = self.record(target, f"quiet{i}", ms=150)
                     events = ZephyrTree(ZEPHYR).decode(folder)
-                    switches = [(e.name, e.fields["name"]) for e in events if e.name.startswith("thread_switched_")]
-                    # The agent goes to sleep first, and nobody follows it after it wakes up.
+                    # Another thread may interrupt the agent before it goes to sleep.
+                    names = [(e.name, e.fields.get("name")) for e in events]
+                    asleep = names[names.index(("thread_sched_pend", "zri_agent")) :]
+                    switches = [(kind, name) for kind, name in asleep if kind.startswith("thread_switched_")]
+                    # Nobody follows the agent after it wakes up.
                     self.assertEqual(switches[0], ("thread_switched_out", "zri_agent"))
                     self.assertEqual(switches[-1], ("thread_switched_in", "zri_agent"))
                     others = {name for _, name in switches[1:-1]}
