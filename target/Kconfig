@@ -22,6 +22,19 @@ config ZRI_AGENT_STACK_SIZE
 	int "Stack size of the agent thread"
 	default 2048
 
+config ZRI_AGENT_PRIORITY_OVERRIDE
+	bool "Choose the priority of the agent thread"
+	help
+	  By default, the agent has the lowest priority of an application, to
+	  disturb it least. A thread that never pauses then keeps the agent
+	  from running, and the Host shows nothing. Raise the priority of the
+	  agent to look at such a thread.
+
+config ZRI_AGENT_PRIORITY
+	int "Priority of the agent thread"
+	depends on ZRI_AGENT_PRIORITY_OVERRIDE
+	default 0
+
 endif # ZRI_AGENT
 
 menuconfig ZRI_BOOT
@@ -45,3 +58,33 @@ config ZRI_BOOT_RECORDS
 	  record takes 20 bytes of RAM.
 
 endif # ZRI_BOOT
+
+menuconfig ZRI_THREADS
+	bool "Zephyr Runtime Inspector thread monitor"
+	depends on !ARCH_POSIX # threads do not run on their Zephyr stacks there
+	select INIT_STACKS
+	select THREAD_MONITOR
+	select THREAD_STACK_INFO
+	select THREAD_RUNTIME_STATS
+	imply THREAD_NAME
+	help
+	  Report the priority, the CPU time, and the stack use of each thread.
+	  The agent sends them to the Host while it is connected. On a 32-bit
+	  target, each thread takes up to 80 more bytes of RAM, 32 of them for
+	  its name. The report takes RAM too: see ZRI_THREADS_MAX.
+
+	  When a thread ends while the kernel's list of threads is being read,
+	  and its memory is used again at once, reading the list may never end.
+	  Beware of this when the application keeps creating and ending threads.
+
+if ZRI_THREADS
+
+config ZRI_THREADS_MAX
+	int "Number of threads to report"
+	range 1 1024
+	default 32
+	help
+	  The threads after these are only counted. On a 32-bit target, each
+	  takes 24 bytes of RAM and THREAD_MAX_NAME_LEN more.
+
+endif # ZRI_THREADS

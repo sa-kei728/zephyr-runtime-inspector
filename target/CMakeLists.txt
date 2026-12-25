@@ -16,3 +16,8 @@ if(CONFIG_ZRI_BOOT)
     -Wl,--wrap=main,--wrap=sys_trace_sys_init_enter,--wrap=sys_trace_sys_init_exit
   )
 endif()
+
+if(CONFIG_ZRI_THREADS)
+  zephyr_library_named(zri_threads)
+  zephyr_library_sources(src/threads.c)
+endif()
