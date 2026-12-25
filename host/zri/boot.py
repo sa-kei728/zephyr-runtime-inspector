@@ -1,52 +1,32 @@
-"""Turns the boot records of a Target into the report for the user."""
+"""Turns the boot of a Target into the report for the user."""
 
-from .protocol import Boot, Init
+from .measurement import Measurement
 
 NOT_MEASURABLE = "not measurable"
 
 
-def report(boot: Boot, inits: list[Init], names: dict[int, str], by_time: bool) -> str:
-    """Return the report. The names of functions are looked up by their address."""
-
-    def ms(cycles):
-        return f"{cycles * 1000 / boot.hz:.3f} ms"
-
-    def name(init):
-        return names.get(init.fn, hex(init.fn))
-
-    steps = list(enumerate(inits, 1))
-    origin = next((step for step in steps if step[1].span), None)
-
+def report(boot: Measurement, by_time: bool) -> str:
     def reached(cycles, otherwise):
-        if cycles is None:
-            return otherwise
-        return ms(_elapsed(origin[1].span.start, cycles)) if origin else NOT_MEASURABLE
+        return otherwise if cycles is None else show_ms(boot.reached_ms(cycles))
 
+    steps = [(number, step, boot.step_ms(step)) for number, step in enumerate(boot.steps, 1)]
     if by_time:
-        steps.sort(key=lambda step: _duration(step[1]), reverse=True)
+        steps.sort(key=lambda row: -1 if row[2] is None else row[2], reverse=True)
 
     lines = [f"{'#':>3}  {'LEVEL':12}  {'TIME':>14}  FUNCTION"]
-    for number, init in steps:
-        time = ms(_duration(init)) if init.span else NOT_MEASURABLE
-        device = f" ({init.dev})" if init.dev else ""
-        failed = f"  FAILED ({init.result})" if init.result else ""
-        lines.append(f"{number:3}  {init.level:12}  {time:>14}  {name(init)}{device}{failed}")
+    for number, step, ms in steps:
+        failed = f"  FAILED ({step.result})" if step.result else ""
+        lines.append(f"{number:3}  {step.level:12}  {show_ms(ms):>14}  {step.name}{failed}")
     lines.append("")
     if boot.lost:
         lines.append(f"Not recorded: {boot.lost} more. Raise CONFIG_ZRI_BOOT_RECORDS to record them.")
     lines.append(f"main(): {reached(boot.main, 'not reached yet')}")
     lines.append(f"ready:  {reached(boot.ready, 'zri_app_ready() has not been called')}")
-    if origin:
-        number, init = origin
-        lines.append(f"Counted from the start of step {number} ({name(init)}), not from power-on.")
+    if boot.origin is not None:
+        function = boot.steps[boot.origin].function
+        lines.append(f"Counted from the start of step {boot.origin + 1} ({function}), not from power-on.")
     return "\n".join(lines)
 
 
-def _elapsed(start, end):
-    """Return the cycles between two values of the 32-bit counter, which wraps around."""
-    return (end - start) % 2**32
-
-
-def _duration(init):
-    """Return the cycles that the step took, or -1 when they are not known."""
-    return _elapsed(init.span.start, init.span.end) if init.span else -1
+def show_ms(ms):
+    return NOT_MEASURABLE if ms is None else f"{float(ms):.3f} ms"

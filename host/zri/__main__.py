@@ -5,10 +5,12 @@ import contextlib
 import itertools
 import socket
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .boot import report
 from .elf import ElfError, function_names
+from .measurement import from_messages
 from .protocol import MAX_LINE, Boot, ProtocolError, parse_beat, parse_boot_or_beat, parse_hello, parse_init
 
 
@@ -21,11 +23,11 @@ def read_line(stream):
 
 @contextlib.contextmanager
 def connect(args):
-    """Show what the Target is, and give the stream of the messages that follow."""
+    """Show what the Target is. Give its hello and the stream of the messages that follow."""
     with socket.create_connection((args.host, args.port)) as connection, connection.makefile("rb") as stream:
         hello = parse_hello(read_line(stream))
         print(f"firmware {hello.fw} on {hello.board}", flush=True)
-        yield stream
+        yield hello, stream
 
 
 def read_inits(stream, boot):
@@ -44,19 +46,21 @@ def read_beats(stream):
 
 def watch(args):
     numbers = itertools.count() if args.count is None else range(args.count)
-    with connect(args) as stream:
+    with connect(args) as (_, stream):
         for _, beat in zip(numbers, read_beats(stream)):
             print(f"beat {beat.seq} at {beat.uptime_ms} ms", flush=True)
 
 
 def boot(args):
     names = function_names(args.elf.read_bytes()) if args.elf else {}
-    with connect(args) as stream:
+    with connect(args) as (hello, stream):
         records = parse_boot_or_beat(read_line(stream))
         if not isinstance(records, Boot):
             sys.exit("error: the firmware has no boot records. Build it with CONFIG_ZRI_BOOT=y.")
         inits = read_inits(stream, records)
-    print(report(records, inits, names, args.by_time))
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    measurement = from_messages(now, hello, records, inits, names)
+    print(report(measurement, args.by_time))
 
 
 def main():
