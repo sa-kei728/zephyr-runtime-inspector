@@ -6,11 +6,12 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/printk.h>
 
+#include "boot.h"
 #include "transport.h"
 
 LOG_MODULE_REGISTER(zri_agent);
 
-static const char hello[] = "{\"type\": \"hello\", \"proto\": 1, \"fw\": \"" APP_VERSION_STRING
+static const char hello[] = "{\"type\": \"hello\", \"proto\": 2, \"fw\": \"" APP_VERSION_STRING
 			    "\", \"board\": \"" CONFIG_BOARD "\"}\n";
 
 static void serve_peer(void)
@@ -19,6 +20,9 @@ static void serve_peer(void)
 	uint32_t seq = 0;
 	int err = zri_transport_send(hello, strlen(hello));
 
+	if (IS_ENABLED(CONFIG_ZRI_BOOT) && err == 0) {
+		err = zri_boot_report(zri_transport_send);
+	}
 	while (err == 0 && !zri_transport_wait_closed(CONFIG_ZRI_AGENT_BEAT_INTERVAL_MS)) {
 		seq++;
 		snprintk(beat, sizeof(beat),

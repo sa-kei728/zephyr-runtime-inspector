@@ -4,7 +4,7 @@
 
 > Boot-time breakdown, firmware-to-firmware performance comparison, and network-based runtime monitoring for Zephyr RTOS, plus a beginner-friendly guide to existing Zephyr tracing and profiling tools. Unofficial, work in progress.
 
-**Status:** early development. The Host can connect to an app on `native_sim` and show its firmware version, but nothing is measured yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
+**Status:** early development. Boot-time breakdown works on `native_sim` over TCP. It has not run on real hardware yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
 
 ## What it will do
 
@@ -21,7 +21,7 @@ Development starts on Zephyr's `native_sim` and QEMU, and moves to real hardware
 
 Zephyr already has good tools for many of these questions, and this project does not try to replace them. The [guide](docs/guide/README.md) helps you pick one and get started. For example, if you have a debug probe and want to watch threads, use [ZView](docs/guide/zview.md).
 
-## Try the connection
+## Try it
 
 This needs Linux or WSL2 with [Zephyr v4.5.1](https://docs.zephyrproject.org/4.5.0/develop/getting_started/index.html) in `~/zephyrproject`.
 
@@ -31,10 +31,14 @@ cd ~/zephyrproject && source .venv/bin/activate
 west build -b native_sim -d ~/zri-demo <repository>/target/app
 ~/zri-demo/zephyr/zephyr.exe
 
-# Terminal 2: connect to it
+# Terminal 2: show how it booted
 cd <repository>/host
-python3 -m zri 127.0.0.1
+python3 -m zri boot 127.0.0.1 --elf ~/zri-demo/zephyr/zephyr.exe
 ```
+
+This lists every initialization step with its time and result. Add `--by-time` to see the slowest first. The demo shows 0 ms for every step, because time does not advance on `native_sim` while normal code runs. Steps that ran before the clock could be trusted show `not measurable` instead of a time.
+
+`python3 -m zri watch 127.0.0.1` checks the connection by showing a message every second.
 
 Despite its name, `zephyr.exe` is a Linux executable (ELF). Zephyr uses this name for `native_sim` builds. The `zephyr.elf` next to it is an intermediate file and cannot be run.
 

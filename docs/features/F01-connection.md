@@ -17,7 +17,7 @@ native_simで動くZephyrアプリとHostをTCPでつなぎ、後の機能が使
 - 接続直後に、Targetが次の`hello`を送る。
 
   ```json
-  {"type": "hello", "proto": 1, "fw": "0.1.0", "board": "native_sim"}
+  {"type": "hello", "proto": 2, "fw": "0.1.0", "board": "native_sim"}
   ```
 
 - 続けて、一定間隔で`beat`を送る。`seq`は接続ごとに1から始まり、1ずつ増える。間隔は前の`beat`を送ってから数えるので、設定値より少し長くなる。
@@ -27,7 +27,7 @@ native_simで動くZephyrアプリとHostをTCPでつなぎ、後の機能が使
   ```
 
 - `fw`には、アプリの`VERSION`ファイルの値を使う。
-- Hostは`python3 -m zri アドレス`で起動する。`proto`が未対応の値なら、その旨を表示して終了する。形式の正しくないメッセージもエラーにする。
+- Hostは`python3 -m zri watch アドレス`で起動する(F02でコマンドを分け、`proto`を2に上げた)。`proto`が未対応の値なら、その旨を表示して終了する。形式の正しくないメッセージもエラーにする。
 - 切断されたら、Targetは次の接続を待つ。前の接続の後始末が終わる前に次の接続が来ても、拒否せずに待たせる。
 - TargetのAgentは`CONFIG_ZRI_AGENT`で無効にできる。
 - Agentは`transport.h`の関数だけで通信する。別の通信方式は、この関数を実装したファイルに差し替えて使う。

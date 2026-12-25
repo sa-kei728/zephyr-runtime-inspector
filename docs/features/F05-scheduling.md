@@ -19,8 +19,8 @@
 ## 分かっていること(Zephyr v4.5.1のソースと文書で確認)
 
 - 出力先は`TRACING_BACKEND_DEFINE()`で追加でき、Zephyr本体の変更はいらない。
-- CTFトレースはnative_simでも使える。
-- トレース形式は1つのビルドで1つしか選べない。F02で`CONFIG_TRACING_USER`を使うと、CTFとは併用できない。
+- CTFトレースはnative_simでも使える。F02のテスト用アプリでファイルに出力するには、`CONFIG_TRACING_SYNC=y`と`CONFIG_TRACING_BACKEND_POSIX=y`も必要だった。
+- トレース形式は1つのビルドで1つしか選べない。F02は形式に依存しないので、CTFと併用できる([D-010](../decisions.md))。
 - `ctf2perfetto.py`は、トレースを作ったビルドの`metadata`ファイルを必要とする。
 
 ## 受け入れ条件(案)
@@ -34,5 +34,4 @@
 ## 未決事項
 
 - 送信処理そのものがトレースのイベントを生む問題への対策。
-- F02との併用。`CONFIG_TRACING_FORMAT_HEADER`で独自の形式を作る方法が候補。
 - データ量が多く、送りきれない場合の扱い。

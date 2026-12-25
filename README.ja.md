@@ -4,7 +4,7 @@
 
 > Zephyr RTOS向けに、起動時間の内訳表示、FWバージョン間の性能比較、ネットワーク経由の実行時監視を行うツールです。既存のトレース・プロファイリングツールを使い始めるための手引きも載せています。非公式・開発中です。
 
-**現在の状況:** 開発の初期段階です。`native_sim`で動くアプリに接続し、FWのバージョンを表示できます。計測機能はまだありません。[既存ツールの手引き](docs/ja/guide/README.md)は初稿を読めます。
+**現在の状況:** 開発の初期段階です。`native_sim`で動くアプリの起動時間の内訳を、TCP経由で表示できます。実機ではまだ動かしていません。[既存ツールの手引き](docs/ja/guide/README.md)は初稿を読めます。
 
 ## できるようにすること
 
@@ -21,7 +21,7 @@
 
 これらの疑問の多くには、Zephyrの既存ツールで答えられます。このプロジェクトは、それらの置き換えを目指しません。目的に合うツールを選んで使い始められるように、[手引き](docs/ja/guide/README.md)を用意しています。たとえば、デバッグプローブがあってスレッドの様子を見たい場合は、[ZView](docs/ja/guide/zview.md)が向いています。
 
-## 接続を試す
+## 試してみる
 
 LinuxまたはWSL2と、`~/zephyrproject`に入れた[Zephyr v4.5.1](https://docs.zephyrproject.org/4.5.0/develop/getting_started/index.html)が必要です。環境の作り方は[F01の手順1](docs/features/F01-connection.md#作業手順)にあります。
 
@@ -31,10 +31,14 @@ cd ~/zephyrproject && source .venv/bin/activate
 west build -b native_sim -d ~/zri-demo <リポジトリ>/target/app
 ~/zri-demo/zephyr/zephyr.exe
 
-# 端末2: 接続する
+# 端末2: 起動の様子を表示する
 cd <リポジトリ>/host
-python3 -m zri 127.0.0.1
+python3 -m zri boot 127.0.0.1 --elf ~/zri-demo/zephyr/zephyr.exe
 ```
+
+初期化処理ごとの時間と結果が一覧で表示されます。`--by-time`を付けると、時間のかかった順に並びます。`native_sim`では通常の処理をしても時間が進まないため、このデモではすべて0 msになります。時刻を信頼できない段階で動いた処理は、時間の代わりに`not measurable`(計測不可)と表示されます。
+
+`python3 -m zri watch 127.0.0.1`を実行すると、1秒ごとにメッセージが表示され、接続を確認できます。
 
 `zephyr.exe`は、名前は`.exe`ですがLinuxの実行ファイル(ELF形式)です。Zephyrは`native_sim`のビルド結果にこの名前を付けます。同じ場所にできる`zephyr.elf`は途中で作られるファイルで、実行できません。
 

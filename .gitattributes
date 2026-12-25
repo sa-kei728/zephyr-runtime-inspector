@@ -3,3 +3,4 @@
 *.py text eol=lf
 *.ps1 text eol=crlf
 /target/** text eol=lf
+/tests/boot_app/** text eol=lf
