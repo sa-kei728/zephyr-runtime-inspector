@@ -9,9 +9,9 @@ from pathlib import Path
 HOST_DIR = Path(__file__).resolve().parent.parent / "host"
 
 
-def start_host(port, *options):
+def start_host(port, command, *options):
     return subprocess.Popen(
-        [sys.executable, "-m", "zri", "127.0.0.1", "--port", str(port), *options],
+        [sys.executable, "-m", "zri", command, "127.0.0.1", "--port", str(port), *options],
         cwd=HOST_DIR,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -30,8 +30,8 @@ def finish(host):
     return host.returncode, out, err
 
 
-def run_host(port, *options):
-    return finish(start_host(port, *options))
+def run_host(port, command, *options):
+    return finish(start_host(port, command, *options))
 
 
 class FakeTargetTest(unittest.TestCase):
@@ -43,9 +43,9 @@ class FakeTargetTest(unittest.TestCase):
         self.server.settimeout(10)
         self.port = self.server.getsockname()[1]
 
-    def serve(self, data, *options):
+    def serve(self, data, command, *options):
         """Start the Host and send it data. The connection stays open."""
-        host = start_host(self.port, *options)
+        host = start_host(self.port, command, *options)
         self.addCleanup(host.kill)
         client, _ = self.server.accept()
         self.addCleanup(client.close)

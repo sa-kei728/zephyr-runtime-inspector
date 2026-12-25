@@ -65,13 +65,13 @@ class TargetTest(unittest.TestCase):
             return json.loads(stream.readline())
 
     def test_f01_1_host_shows_version_and_board(self):
-        code, out, err = run_host(self.port, "--count", "1")
+        code, out, err = run_host(self.port, "watch", "--count", "1")
         self.assertEqual((code, err), (0, ""))
         self.assertIn("0.1.0", out)
         self.assertIn("native_sim", out)
 
     def test_f01_2_ten_beats_without_a_gap(self):
-        code, out, err = run_host(self.port, "--count", "10")
+        code, out, err = run_host(self.port, "watch", "--count", "10")
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(seqs(out), list(range(1, 11)))
         uptimes = [int(ms) for ms in re.findall(r"(\d+) ms$", out, re.MULTILINE)]
@@ -80,7 +80,7 @@ class TargetTest(unittest.TestCase):
 
     def test_f01_3_host_can_run_again(self):
         for _ in range(2):
-            code, out, err = run_host(self.port, "--count", "2")
+            code, out, err = run_host(self.port, "watch", "--count", "2")
             self.assertEqual((code, err), (0, ""))
             self.assertIn("0.1.0", out)
             self.assertEqual(seqs(out), [1, 2])

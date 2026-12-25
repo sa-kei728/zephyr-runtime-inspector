@@ -25,7 +25,7 @@ BEAT_3 = b'{"type": "beat", "seq": 3, "uptime_ms": 3000}\n'
 
 class CommandTest(FakeTargetTest):
     def test_supported_proto_shows_target_and_beats(self):
-        host, _ = self.serve(HELLO + BEAT_1 + BEAT_2 + BEAT_3, "--count", "2")
+        host, _ = self.serve(HELLO + BEAT_1 + BEAT_2 + BEAT_3, "watch", "--count", "2")
         code, out, err = finish(host)
         self.assertEqual((code, err), (0, ""))
         self.assertIn("0.1.0", out)
@@ -35,31 +35,31 @@ class CommandTest(FakeTargetTest):
         self.assertNotIn("beat 3", out)
 
     def test_f01_4_unsupported_proto_is_an_error(self):
-        host, _ = self.serve(HELLO.replace(b'"proto": 1', b'"proto": 2') + BEAT_1, "--count", "1")
+        host, _ = self.serve(HELLO.replace(b'"proto": 1', b'"proto": 2') + BEAT_1, "watch")
         result = finish(host)
         self.assert_reports_error(result)
         self.assertIn("protocol 2", result[2])
         self.assertNotIn("beat", result[1])
 
     def test_malformed_message_is_an_error(self):
-        host, _ = self.serve(HELLO + b"garbage\n")
+        host, _ = self.serve(HELLO + b"garbage\n", "watch")
         self.assert_reports_error(finish(host))
 
     def test_target_closing_the_connection_is_an_error(self):
-        host, client = self.serve(HELLO + BEAT_1)
+        host, client = self.serve(HELLO + BEAT_1, "watch")
         client.close()
         self.assert_reports_error(finish(host))
 
     def test_refused_connection_is_an_error(self):
         self.server.close()
-        self.assert_reports_error(run_host(self.port))
+        self.assert_reports_error(run_host(self.port, "watch"))
 
     @unittest.skipIf(sys.platform == "win32", "Windows cannot send SIGINT to one process")
     def test_ctrl_c_exits_cleanly(self):
         # A shell starts background jobs with SIGINT ignored, and the Host would inherit that.
         previous = signal.signal(signal.SIGINT, signal.default_int_handler)
         self.addCleanup(signal.signal, signal.SIGINT, previous)
-        host, _ = self.serve(HELLO + BEAT_1)
+        host, _ = self.serve(HELLO + BEAT_1, "watch")
         while "beat 1" not in host.stdout.readline():
             self.assertIsNone(host.poll())
         host.send_signal(signal.SIGINT)
