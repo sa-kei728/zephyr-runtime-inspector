@@ -1,0 +1,113 @@
+"""Tests for scripts/check_docs.py."""
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from check_docs import check  # noqa: E402
+
+REQUIREMENTS = """
+| ID | 要求 | 優先度 | 対応 |
+|---|---|---|---|
+| REQ-001 | a | 必須 | F01 |
+| REQ-002 | b | 必須 | 手引き |
+"""
+FEATURE = """
+| 項目 | 内容 |
+|---|---|
+| 状態 | 未着手 |
+| 対応する要求 | REQ-001 |
+| テスト | なし |
+"""
+STATUS = """
+| 機能 | 内容 | 状態 |
+|---|---|---|
+| [F01](features/F01-a.md) | a | 未着手 |
+"""
+
+
+class CheckDocsTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.write("docs/requirements.md", REQUIREMENTS)
+        self.write("docs/features/F01-a.md", FEATURE)
+        self.write("docs/STATUS.md", STATUS)
+
+    def write(self, name, text):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def assert_problem(self, expected):
+        problems = check(self.root)
+        self.assertTrue(any(expected in p for p in problems), problems)
+
+    def test_consistent_documents_pass(self):
+        self.assertEqual(check(self.root), [])
+
+    def test_this_repository_passes(self):
+        self.assertEqual(check(ROOT), [])
+
+    def test_undefined_requirement(self):
+        self.write("docs/features/F01-a.md", FEATURE.replace("REQ-001", "REQ-001, REQ-009"))
+        self.assert_problem("REQ-009 is not defined")
+
+    def test_requirement_missing_from_feature(self):
+        self.write("docs/requirements.md", REQUIREMENTS + "| REQ-003 | c | 必須 | F01 |\n")
+        self.assert_problem("F01: REQ-003 is missing")
+
+    def test_feature_missing_from_requirement(self):
+        self.write("docs/features/F01-a.md", FEATURE.replace("REQ-001", "REQ-001, REQ-002"))
+        self.assert_problem("REQ-002 does not list F01")
+
+    def test_requirement_without_specification(self):
+        self.write("docs/requirements.md", REQUIREMENTS.replace("F01", "F01, F02"))
+        self.assert_problem("points to F02, which has no specification")
+
+    def test_uncovered_requirement(self):
+        self.write("docs/requirements.md", REQUIREMENTS + "| REQ-003 | c | 必須 | - |\n")
+        self.assert_problem("REQ-003 is not covered")
+
+    def test_duplicate_requirement(self):
+        self.write("docs/requirements.md", REQUIREMENTS + "| REQ-001 | c | 必須 | F01 |\n")
+        self.assert_problem("REQ-001 is defined twice")
+
+    def test_withdrawn_requirement_needs_no_feature(self):
+        self.write("docs/requirements.md", REQUIREMENTS + "| REQ-003 | c | 取り下げ | - |\n")
+        self.assertEqual(check(self.root), [])
+
+    def test_unknown_state(self):
+        self.write("docs/features/F01-a.md", FEATURE.replace("未着手", "たぶん完了"))
+        self.assert_problem("状態 must be one of")
+
+    def test_done_needs_a_test(self):
+        self.write("docs/features/F01-a.md", FEATURE.replace("未着手", "完了"))
+        self.write("docs/STATUS.md", STATUS.replace("未着手", "完了"))
+        self.assert_problem("完了 needs at least one test file")
+
+    def test_done_with_a_test_passes(self):
+        done = FEATURE.replace("未着手", "完了").replace("なし", "`tests/test_a.py`")
+        self.write("docs/features/F01-a.md", done)
+        self.write("docs/STATUS.md", STATUS.replace("未着手", "完了"))
+        self.assert_problem("tests/test_a.py does not exist")
+        self.write("tests/test_a.py", "")
+        self.assertEqual(check(self.root), [])
+
+    def test_status_disagrees(self):
+        self.write("docs/STATUS.md", STATUS.replace("未着手", "作業中"))
+        self.assert_problem("STATUS.md: F01 is '作業中'")
+
+    def test_broken_link(self):
+        self.write("README.md", "[a](docs/none.md) [b](https://example.com) `[c](x.md)`")
+        problems = check(self.root)
+        self.assertEqual(problems, ["README.md: broken link docs/none.md"])
+
+
+if __name__ == "__main__":
+    unittest.main()

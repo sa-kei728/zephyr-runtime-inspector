@@ -1,0 +1,37 @@
+# Agent Instructions
+
+<!-- Keep this file short. Add a rule only when the agent gets something wrong without it. -->
+
+## Project
+
+Zephyr Runtime Inspector measures boot time, compares firmware versions, and monitors Zephyr RTOS targets over TCP/IP. The target side is a Zephyr module in C, and the host side is Python. It also has a guide to existing Zephyr tools.
+
+## Start and end of work
+
+- Start: read `docs/STATUS.md`, then the specification of the feature you will work on in `docs/features/`.
+- End: update `docs/STATUS.md` (current state, next step, open questions, work log) and run the checks below.
+
+## Commands
+
+Run them on Linux or WSL2.
+
+- Check documents: `python3 scripts/check_docs.py`
+- Test: `python3 -m unittest discover tests`
+
+## Working rules
+
+- Keep each change small and limited to the request.
+- Update the specification, the tests, and the code in the same change.
+- Set a feature to `完了` only when its specification lists the test files and those tests have passed.
+- Never reuse or renumber a `REQ-` ID.
+- Record a decision and its reason in `docs/decisions.md`. Do not delete old decisions.
+- Never present timings from `native_sim` or QEMU as the performance of real hardware.
+- Run the relevant checks before reporting that work is done. If something was not checked, say so.
+- Never commit secrets, credentials, or personal data.
+
+## Documentation
+
+- `README.md`, `docs/tools.md`, `docs/harness.md`, and `docs/guide/` are in English, and English is the source of truth. Their Japanese translations are `README.ja.md` and the files with the same names in `docs/ja/`. Update both in the same change.
+- `docs/STATUS.md`, `docs/requirements.md`, `docs/architecture.md`, `docs/decisions.md`, and `docs/features/` are in Japanese only.
+- In the guide, take commands from official documents, and say so when nobody has run them yet.
+- This file is English only.

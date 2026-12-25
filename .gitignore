@@ -1,0 +1,27 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Personal agent settings
+.claude/settings.local.json
+CLAUDE.local.md
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+
+# Logs and temporary files
+*.log
+tmp/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Zephyr build output
+build/
+twister-out*/

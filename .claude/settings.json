@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(~/.claude/plugins/marketplaces/pstack-jp/**)"
+    ]
+  },
+  "extraKnownMarketplaces": {
+    "pstack-jp": {
+      "source": {
+        "source": "github",
+        "repo": "sa-kei728/pstack-jp",
+        "ref": "749a6f2844726431f293a8abccbc5d7fb69c29c5"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "pstack@pstack-jp": true
+  }
+}
