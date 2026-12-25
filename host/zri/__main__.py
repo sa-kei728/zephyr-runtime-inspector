@@ -6,13 +6,18 @@ import itertools
 import socket
 import sys
 from datetime import datetime, timezone
+from fractions import Fraction
 from pathlib import Path
 
 from .boot import report
+from .compare import Limits, compare, render, warnings
 from .elf import ElfError, function_names
 from .measurement import from_messages
 from .protocol import MAX_LINE, Boot, ProtocolError, parse_beat, parse_boot_or_beat, parse_hello, parse_init
-from .result_file import to_json
+from .result_file import ResultFileError, from_json, to_json
+
+SLOWER = 3  # exit code of compare
+LIMIT_HELP = f"exit with {SLOWER} when a time grew by more than both limits (default: %(default)s)"
 
 
 def read_line(stream):
@@ -67,6 +72,30 @@ def boot(args):
             file.write(to_json(measurement))
 
 
+def read_result(path):
+    try:
+        return from_json(path.read_bytes())
+    except ResultFileError as error:
+        raise ResultFileError(f"{path}: {error}") from error
+
+
+def compare_results(args):
+    old, new = read_result(args.old), read_result(args.new)
+    for warning in warnings(old, new):
+        print(f"warning: {warning}", file=sys.stderr)
+    comparison = compare(old, new, Limits(args.limit_percent, args.limit_ms))
+    print(render(comparison))
+    return SLOWER if comparison.slower else 0
+
+
+def limit(text):
+    # repr() gives the decimal number back that the user typed, which a float only comes close to.
+    value = Fraction(repr(float(text)))
+    if value < 0:
+        raise ValueError
+    return value
+
+
 def main():
     target = argparse.ArgumentParser(add_help=False)
     target.add_argument("host", help="address of the Target")
@@ -85,17 +114,23 @@ def main():
     boot_parser.add_argument("--save", type=Path, metavar="FILE", help="save the result to this new file (needs --elf)")
     boot_parser.set_defaults(run=boot)
 
+    compare_parser = commands.add_parser("compare", help="show what got slower between two saved results")
+    compare_parser.add_argument("old", type=Path, metavar="OLD", help="result of boot --save before the change")
+    compare_parser.add_argument("new", type=Path, metavar="NEW", help="result of boot --save after the change")
+    compare_parser.add_argument("--limit-percent", type=limit, default="10", metavar="P", help=LIMIT_HELP)
+    compare_parser.add_argument("--limit-ms", type=limit, default="1", metavar="M", help=LIMIT_HELP)
+    compare_parser.set_defaults(run=compare_results)
+
     args = parser.parse_args()
     if args.run is boot and args.save and not args.elf:
         boot_parser.error("--save needs --elf, because addresses differ in each build")
     try:
-        args.run(args)
-    except (OSError, ProtocolError, ElfError) as error:
+        return args.run(args) or 0
+    except (OSError, ProtocolError, ElfError, ResultFileError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
-        pass
-    return 0
+        return 0
 
 
 if __name__ == "__main__":

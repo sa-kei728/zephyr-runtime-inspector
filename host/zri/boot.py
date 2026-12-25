@@ -15,8 +15,7 @@ def report(boot: Measurement, by_time: bool) -> str:
 
     lines = [f"{'#':>3}  {'LEVEL':12}  {'TIME':>14}  FUNCTION"]
     for number, step, ms in steps:
-        failed = f"  FAILED ({step.result})" if step.result else ""
-        lines.append(f"{number:3}  {step.level:12}  {show_ms(ms):>14}  {step.name}{failed}")
+        lines.append(f"{number:3}  {step.level:12}  {show_ms(ms):>14}  {show_step(step)}")
     lines.append("")
     if boot.lost:
         lines.append(f"Not recorded: {boot.lost} more. Raise CONFIG_ZRI_BOOT_RECORDS to record them.")
@@ -30,3 +29,8 @@ def report(boot: Measurement, by_time: bool) -> str:
 
 def show_ms(ms):
     return NOT_MEASURABLE if ms is None else f"{float(ms):.3f} ms"
+
+
+def show_step(step):
+    failed = f"  FAILED ({step.result})" if step.result else ""
+    return f"{step.name}{failed}"
