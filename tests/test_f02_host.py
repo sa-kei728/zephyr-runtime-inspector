@@ -18,11 +18,10 @@ from zri.protocol import (  # noqa: E402
     Init,
     ProtocolError,
     Span,
-    parse_boot_or_beat,
-    parse_init,
+    parse,
 )
 
-HELLO = b'{"type": "hello", "proto": 3, "fw": "0.1.0", "board": "qemu_cortex_m3", "zephyr": "4.5.1"}\n'
+HELLO = b'{"type": "hello", "proto": 4, "fw": "0.1.0", "board": "qemu_cortex_m3", "zephyr": "4.5.1"}\n'
 BEAT = b'{"type": "beat", "seq": 1, "uptime_ms": 1000}\n'
 BOOT = {"type": "boot", "hz": 12000000, "records": 5, "lost": 0, "main": 114000, "ready": 234000}
 # The 32-bit clock wraps around during step 3, which is the first with a trusted time.
@@ -176,30 +175,32 @@ class BootCommandTest(FakeTargetTest):
 class ParseTest(unittest.TestCase):
     def test_messages_from_the_specification(self):
         self.assertEqual(
-            parse_boot_or_beat(
-                b'{"type": "boot", "hz": 12000000, "records": 13, "lost": 0, "main": 339419, "ready": null}\n'
+            parse(
+                b'{"type": "boot", "hz": 12000000, "records": 13, "lost": 0, "main": 339419, "ready": null}\n',
+                "boot",
             ),
             Boot(hz=12000000, records=13, lost=0, main=339419, ready=None),
         )
         self.assertEqual(
-            parse_init(
+            parse(
                 b'{"type": "init", "level": "PRE_KERNEL_1", "fn": 8373, "dev": "uart@4000c000", '
-                b'"start": null, "end": null, "result": 0}\n'
+                b'"start": null, "end": null, "result": 0}\n',
+                "init",
             ),
             Init(level="PRE_KERNEL_1", fn=8373, dev="uart@4000c000", span=None, result=0),
         )
 
     def test_beat_follows_the_hello_when_there_are_no_boot_records(self):
-        self.assertEqual(parse_boot_or_beat(BEAT), Beat(seq=1, uptime_ms=1000))
+        self.assertEqual(parse(BEAT, "boot", "beat"), Beat(seq=1, uptime_ms=1000))
 
     def test_limits_of_the_values(self):
         top = 2**32 - 1
-        parsed = parse_boot_or_beat(line(BOOT, hz=top, records=0, lost=top, main=0, ready=top))
+        parsed = parse(line(BOOT, hz=top, records=0, lost=top, main=0, ready=top), "boot")
         self.assertEqual(parsed, Boot(hz=top, records=0, lost=top, main=0, ready=top))
         init = {**INITS[4], "level": "SMP", "fn": 2**64 - 1, "start": 0, "end": top}
         for result in (-(2**31), 2**31 - 1):
             self.assertEqual(
-                parse_init(line(init, result=result)),
+                parse(line(init, result=result), "init"),
                 Init(level="SMP", fn=2**64 - 1, dev=None, span=Span(0, top), result=result),
             )
 
@@ -211,7 +212,7 @@ class ParseTest(unittest.TestCase):
             {"main": -1}, {"main": 2**32}, {"main": "1"}, {"ready": -1}, {"ready": False},
         ):  # fmt: skip
             with self.subTest(changes), self.assertRaises(ProtocolError):
-                parse_boot_or_beat(line(BOOT, **changes))
+                parse(line(BOOT, **changes), "boot")
 
     def test_malformed_init(self):
         for changes in (
@@ -221,13 +222,13 @@ class ParseTest(unittest.TestCase):
             {"result": None}, {"result": 2**31}, {"result": -(2**31) - 1},
         ):  # fmt: skip
             with self.subTest(changes), self.assertRaises(ProtocolError):
-                parse_init(line(INITS[4], **changes))
+                parse(line(INITS[4], **changes), "init")
 
     def test_missing_keys(self):
-        for message, parse in ((BOOT, parse_boot_or_beat), (INITS[0], parse_init)):
+        for message in (BOOT, INITS[0]):
             for key in message:
                 with self.subTest(key), self.assertRaises(ProtocolError):
-                    parse(line({k: v for k, v in message.items() if k != key}))
+                    parse(line({k: v for k, v in message.items() if k != key}), message["type"])
 
 
 class ElfTest(unittest.TestCase):

@@ -13,57 +13,37 @@ from .boot import report
 from .compare import Limits, compare, render, warnings
 from .elf import ElfError, function_names
 from .measurement import from_messages
-from .protocol import MAX_LINE, Boot, ProtocolError, parse_beat, parse_boot_or_beat, parse_hello, parse_init
+from .protocol import Beat, Boot, ProtocolError, read_messages
 from .result_file import ResultFileError, from_json, to_json
 
 WORSE = 3  # exit code of compare
 LIMIT_HELP = f"exit with {WORSE} when a time grew by more than both limits (default: %(default)s)"
 
 
-def read_line(stream):
-    line = stream.readline(MAX_LINE)
-    if not line:
-        raise ConnectionError("the Target closed the connection")
-    return line
-
-
 @contextlib.contextmanager
 def connect(args):
-    """Show what the Target is. Give its hello and the stream of the messages that follow."""
+    """Show what the Target is. Give its hello and the messages that follow."""
     with socket.create_connection((args.host, args.port)) as connection, connection.makefile("rb") as stream:
-        hello = parse_hello(read_line(stream))
+        messages = read_messages(stream)
+        hello, _ = next(messages)
         print(f"firmware {hello.fw} on {hello.board}", flush=True)
-        yield hello, stream
-
-
-def read_inits(stream, boot):
-    return [parse_init(read_line(stream)) for _ in range(boot.records)]
-
-
-def read_beats(stream):
-    first = parse_boot_or_beat(read_line(stream))
-    if isinstance(first, Boot):
-        read_inits(stream, first)
-    else:
-        yield first
-    while True:
-        yield parse_beat(read_line(stream))
+        yield hello, messages
 
 
 def watch(args):
     numbers = itertools.count() if args.count is None else range(args.count)
-    with connect(args) as (_, stream):
-        for _, beat in zip(numbers, read_beats(stream)):
+    with connect(args) as (_, messages):
+        beats = (message for message, _ in messages if isinstance(message, Beat))
+        for _, beat in zip(numbers, beats):
             print(f"beat {beat.seq} at {beat.uptime_ms} ms", flush=True)
 
 
 def boot(args):
     names = function_names(args.elf.read_bytes()) if args.elf else {}
-    with connect(args) as (hello, stream):
-        records = parse_boot_or_beat(read_line(stream))
+    with connect(args) as (hello, messages):
+        records, inits = next(messages)
         if not isinstance(records, Boot):
             sys.exit("error: the firmware has no boot records. Build it with CONFIG_ZRI_BOOT=y.")
-        inits = read_inits(stream, records)
     now = datetime.now(timezone.utc).replace(microsecond=0)
     measurement = from_messages(now, hello, records, inits, names)
     print(report(measurement, args.by_time))

@@ -12,7 +12,7 @@
 
 LOG_MODULE_REGISTER(zri_agent);
 
-static const char hello[] = "{\"type\": \"hello\", \"proto\": 3, \"fw\": \"" APP_VERSION_STRING
+static const char hello[] = "{\"type\": \"hello\", \"proto\": 4, \"fw\": \"" APP_VERSION_STRING
 			    "\", \"board\": \"" CONFIG_BOARD
 			    "\", \"zephyr\": \"" KERNEL_VERSION_STRING "\"}\n";
 
