@@ -36,6 +36,8 @@ cd <repository>/host
 python3 -m zri 127.0.0.1
 ```
 
+Despite its name, `zephyr.exe` is a Linux executable (ELF). Zephyr uses this name for `native_sim` builds. The `zephyr.elf` next to it is an intermediate file and cannot be run.
+
 ## Development
 
 The checks need Python 3.12 or later and no other packages. Tests that run the demo app also need the Zephyr environment above, and are skipped without it.
