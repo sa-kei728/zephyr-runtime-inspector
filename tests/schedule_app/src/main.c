@@ -1,9 +1,12 @@
 /* Runs threads at known times. test_f05_target.py expects these values. */
 
 #include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
 #include <zephyr/net/socket.h>
 
 #include <zri/boot.h>
+
+LOG_MODULE_REGISTER(schedule_app);
 
 #define STACK_SIZE 1024
 
@@ -30,7 +33,10 @@ PERIODIC_THREAD(worker, 5, 10, 1);
 PERIODIC_THREAD(hog, 4, 100, 5);
 #endif
 
-/* Sends to nobody, so that the trace has events with a network address. */
+/*
+ * Sends to nobody, so that the trace has events with a network address. Logs,
+ * because the logging thread needs most of its stack while it is recorded.
+ */
 int main(void)
 {
 	const struct net_sockaddr_in address = {
@@ -43,6 +49,7 @@ int main(void)
 	zri_app_ready();
 	while (true) {
 		zsock_sendto(sock, "x", 1, 0, (const struct net_sockaddr *)&address, sizeof(address));
+		LOG_INF("sent %d", 1);
 		k_sleep(K_MSEC(100));
 	}
 	return 0;

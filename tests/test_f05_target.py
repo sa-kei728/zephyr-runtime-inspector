@@ -190,7 +190,7 @@ class TraceTest(unittest.TestCase):
                     others = {name for _, name in switches[1:-1]}
                     self.assertIn("main", others)
                     # rx_q[0] delivers what main() sends.
-                    self.assertLessEqual(others, {"worker", "hog", "main", "rx_q[0]", "idle"})
+                    self.assertLessEqual(others, {"worker", "hog", "main", "logging", "rx_q[0]", "idle"})
 
                     sent = [e.fields["address"] for e in events if e.name == "socket_sendto_enter"]
                     self.assertEqual(set(sent), {APP_SENDS_TO})

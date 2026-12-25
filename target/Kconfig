@@ -109,9 +109,9 @@ config ZRI_TRACE
 	  the Zephyr version of this firmware.
 
 	  While recording, each thread needs more of its stack: up to 172 bytes
-	  more in QEMU. On 32-bit x86 and RISC-V, that is too much for the
-	  default stack of the logging thread. If the application logs, set
-	  LOG_PROCESS_THREAD_STACK_SIZE to 1024 there.
+	  more in QEMU. Zephyr's idle and logging threads get larger stacks
+	  where the default is too small. Leave room in those of the
+	  application.
 
 endchoice
 
@@ -121,6 +121,12 @@ config TRACING_BACKEND_NAME
 # The idle thread needed 388 bytes while recording on qemu_x86. Zephyr's default is 320 there.
 config IDLE_STACK_SIZE
 	default 512 if ZRI_TRACE && X86 && !X86_64 && !COVERAGE_GCOV
+
+# The logging thread needed 848 bytes on qemu_x86 and 860 on qemu_riscv32. Zephyr's default is 768,
+# and larger in the builds that are left out here.
+config LOG_PROCESS_THREAD_STACK_SIZE
+	default 1024 if ZRI_TRACE && ((X86 && !X86_64) || (RISCV && !64BIT)) && !COVERAGE_GCOV && \
+		!LOG_BACKEND_FS && !LOG_BACKEND_NET && !NO_OPTIMIZATIONS && !ASSERT && !SPIN_VALIDATE
 
 config ZRI_TRACE_BUFFER_SIZE
 	int "Size of the trace buffer in bytes"
