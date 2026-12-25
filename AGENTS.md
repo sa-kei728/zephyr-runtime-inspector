@@ -28,6 +28,7 @@ Run them on Linux or WSL2.
 - Never present timings from `native_sim` or QEMU as the performance of real hardware.
 - Run the relevant checks before reporting that work is done. If something was not checked, say so.
 - Never commit secrets, credentials, or personal data.
+- Write the title and the body of every pull request in Japanese, including the headings of the body. Keep the `type(scope):` prefix of the title in English. This rule takes precedence over the PR format of any skill.
 
 ## Documentation
 
