@@ -1,10 +1,12 @@
 """Runs the real Host command for the tests, and stands in for its Target."""
 
+import re
 import socket
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from typing import NamedTuple
 
 HOST_DIR = Path(__file__).resolve().parent.parent / "host"
 
@@ -32,6 +34,31 @@ def finish(host):
 
 def run_host(port, command, *options):
     return finish(start_host(port, command, *options))
+
+
+class Step(NamedTuple):
+    """A step in the output of the boot command."""
+
+    number: int
+    level: str
+    ms: float | None  # None: not measurable
+    function: str
+    device: str | None
+    failed: int | None
+
+
+STEP = re.compile(
+    r"^ *(\d+)  (\w+) +(?:not measurable|([\d.]+) ms)  (\S+)(?: \((.+?)\))?(?:  FAILED \((-?\d+)\))?$",
+    re.MULTILINE,
+)
+
+
+def shown_steps(output):
+    return [
+        Step(int(number), level, float(ms) if ms else None, function, device or None,
+             int(failed) if failed else None)
+        for number, level, ms, function, device, failed in STEP.findall(output)
+    ]  # fmt: skip
 
 
 class FakeTargetTest(unittest.TestCase):

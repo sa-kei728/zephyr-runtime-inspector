@@ -17,7 +17,7 @@ from zri.protocol import (  # noqa: E402
     parse_hello,
 )
 
-HELLO = b'{"type": "hello", "proto": 1, "fw": "0.1.0", "board": "native_sim"}\n'
+HELLO = b'{"type": "hello", "proto": 2, "fw": "0.1.0", "board": "native_sim"}\n'
 BEAT_1 = b'{"type": "beat", "seq": 1, "uptime_ms": 1000}\n'
 BEAT_2 = b'{"type": "beat", "seq": 2, "uptime_ms": 2000}\n'
 BEAT_3 = b'{"type": "beat", "seq": 3, "uptime_ms": 3000}\n'
@@ -35,10 +35,10 @@ class CommandTest(FakeTargetTest):
         self.assertNotIn("beat 3", out)
 
     def test_f01_4_unsupported_proto_is_an_error(self):
-        host, _ = self.serve(HELLO.replace(b'"proto": 1', b'"proto": 2') + BEAT_1, "watch")
+        host, _ = self.serve(HELLO.replace(b'"proto": 2', b'"proto": 3') + BEAT_1, "watch")
         result = finish(host)
         self.assert_reports_error(result)
-        self.assertIn("protocol 2", result[2])
+        self.assertIn("protocol 3", result[2])
         self.assertNotIn("beat", result[1])
 
     def test_malformed_message_is_an_error(self):
@@ -77,14 +77,14 @@ class ParseTest(unittest.TestCase):
 
     def test_unsupported_proto_wins_over_other_differences(self):
         with self.assertRaises(UnsupportedProtocol):
-            parse_hello(b'{"type": "hello", "proto": 2}\n')
+            parse_hello(b'{"type": "hello", "proto": 3}\n')
 
     def test_malformed_hello(self):
         for line in (
             BEAT_1,
-            HELLO.replace(b'"proto": 1, ', b""),
-            HELLO.replace(b'"proto": 1', b'"proto": "1"'),
-            HELLO.replace(b'"proto": 1', b'"proto": true'),
+            HELLO.replace(b'"proto": 2, ', b""),
+            HELLO.replace(b'"proto": 2', b'"proto": "2"'),
+            HELLO.replace(b'"proto": 2', b'"proto": true'),
             HELLO.replace(b'"fw": "0.1.0", ', b""),
             HELLO.replace(b'"0.1.0"', b"1"),
             HELLO.replace(b"native_sim", b"\\u001b[2J"),

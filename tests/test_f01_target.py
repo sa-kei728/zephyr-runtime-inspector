@@ -17,7 +17,7 @@ from zephyr_target import build_native, connect, needs_zephyr, start_target
 APP = Path(__file__).resolve().parent.parent / "target" / "app"
 
 BEAT_INTERVAL_MS = 100
-HELLO = {"type": "hello", "proto": 1, "fw": "0.1.0", "board": "native_sim"}
+HELLO = {"type": "hello", "proto": 2, "fw": "0.1.0", "board": "native_sim"}
 
 
 def symbols(executable):

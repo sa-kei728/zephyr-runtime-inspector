@@ -10,7 +10,7 @@
 
 LOG_MODULE_REGISTER(zri_agent);
 
-static const char hello[] = "{\"type\": \"hello\", \"proto\": 1, \"fw\": \"" APP_VERSION_STRING
+static const char hello[] = "{\"type\": \"hello\", \"proto\": 2, \"fw\": \"" APP_VERSION_STRING
 			    "\", \"board\": \"" CONFIG_BOARD "\"}\n";
 
 static void serve_peer(void)

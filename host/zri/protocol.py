@@ -6,8 +6,13 @@ Everything received from the network is checked here.
 import json
 from dataclasses import dataclass
 
-PROTO = 1
+PROTO = 2
 MAX_LINE = 4096
+
+INIT_LEVELS = ("EARLY", "PRE_KERNEL_1", "PRE_KERNEL_2", "POST_KERNEL", "APPLICATION", "SMP")
+UINT32 = range(2**32)
+INT32 = range(-(2**31), 2**31)
+ADDRESS = range(2**64)
 
 
 class ProtocolError(Exception):
@@ -30,6 +35,34 @@ class Beat:
     uptime_ms: int
 
 
+@dataclass(frozen=True)
+class Boot:
+    """What the Target recorded while booting. As many Init messages follow as there are records."""
+
+    hz: int
+    records: int
+    lost: int
+    main: int | None  # None: not reached yet
+    ready: int | None  # None: zri_app_ready() has not been called
+
+
+@dataclass(frozen=True)
+class Span:
+    """Values of the Target's 32-bit cycle counter."""
+
+    start: int
+    end: int
+
+
+@dataclass(frozen=True)
+class Init:
+    level: str
+    fn: int
+    dev: str | None
+    span: Span | None  # None: the times cannot be trusted
+    result: int
+
+
 def parse_hello(line: bytes) -> Hello:
     message = _message(line, "hello")
     proto = _field(message, "proto", int)
@@ -39,19 +72,54 @@ def parse_hello(line: bytes) -> Hello:
 
 
 def parse_beat(line: bytes) -> Beat:
-    message = _message(line, "beat")
+    return _beat(_message(line, "beat"))
+
+
+def parse_boot_or_beat(line: bytes) -> Boot | Beat:
+    """Parse what follows the hello. A Target without boot records goes on with its beats."""
+    message = _message(line, "boot", "beat")
+    if message["type"] == "beat":
+        return _beat(message)
+    return Boot(
+        hz=_number(message, "hz", range(1, 2**32)),
+        records=_number(message, "records", UINT32),
+        lost=_number(message, "lost", UINT32),
+        main=_or_none(_number, message, "main", UINT32),
+        ready=_or_none(_number, message, "ready", UINT32),
+    )
+
+
+def parse_init(line: bytes) -> Init:
+    message = _message(line, "init")
+    level = _field(message, "level", str)
+    if level not in INIT_LEVELS:
+        raise ProtocolError(f"unknown initialization level: {level!r}")
+    start = _or_none(_number, message, "start", UINT32)
+    end = _or_none(_number, message, "end", UINT32)
+    if (start is None) != (end is None):
+        raise ProtocolError(f"only one of start and end is null: {start}, {end}")
+    return Init(
+        level=level,
+        fn=_number(message, "fn", ADDRESS),
+        dev=_or_none(_field, message, "dev", str),
+        span=None if start is None else Span(start, end),
+        result=_number(message, "result", INT32),
+    )
+
+
+def _beat(message):
     return Beat(seq=_field(message, "seq", int), uptime_ms=_field(message, "uptime_ms", int))
 
 
-def _message(line, kind):
+def _message(line, *kinds):
     if not line.endswith(b"\n"):
         raise ProtocolError(f"message is cut off or longer than {MAX_LINE} bytes")
     try:
         message = json.loads(line)
     except (ValueError, RecursionError) as error:
         raise ProtocolError(f"message is not JSON: {line[:80]!r}") from error
-    if not isinstance(message, dict) or message.get("type") != kind:
-        raise ProtocolError(f"expected a {kind} message, got {line[:80]!r}")
+    if not isinstance(message, dict) or message.get("type") not in kinds:
+        raise ProtocolError(f"expected a message of type {' or '.join(kinds)}, got {line[:80]!r}")
     return message
 
 
@@ -63,3 +131,16 @@ def _field(message, key, kind):
     if kind is str and not value.isprintable():
         raise ProtocolError(f"{key} has control characters: {value!r}")
     return value
+
+
+def _number(message, key, allowed):
+    value = _field(message, key, int)
+    if value not in allowed:
+        raise ProtocolError(f"{key} is out of range: {value}")
+    return value
+
+
+def _or_none(parse, message, key, expected):
+    if key in message and message[key] is None:
+        return None
+    return parse(message, key, expected)
