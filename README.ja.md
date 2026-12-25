@@ -4,7 +4,7 @@
 
 > Zephyr RTOS向けに、起動時間の内訳表示、FWバージョン間の性能比較、ネットワーク経由の実行時監視を行うツールです。既存のトレース・プロファイリングツールを使い始めるための手引きも載せています。非公式・開発中です。
 
-**現在の状況:** 開発の初期段階です。`native_sim`で動くアプリの起動時間の内訳をTCP経由で表示し、2つのFWの結果を比べられます。QEMUでは、スレッドの監視もできます。実機ではまだ動かしていません。[既存ツールの手引き](docs/ja/guide/README.md)は初稿を読めます。
+**現在の状況:** 開発の初期段階です。`native_sim`で動くアプリの起動時間の内訳をTCP経由で表示し、2つのFWの結果を比べられます。周期処理が遅れた原因も調べられます。QEMUでは、スレッドの監視もできます。実機ではまだ動かしていません。[既存ツールの手引き](docs/ja/guide/README.md)は初稿を読めます。
 
 ## できるようにすること
 
@@ -61,7 +61,18 @@ west build -d ~/zri-qemu -t run
 python3 -m zri threads 127.0.0.1
 ```
 
-表は1秒ごとに更新され、CPUを最も使ったスレッドが先頭に並びます。スタックの80%を超えて使ったスレッドには`STACK LOW`と表示されます。この値は`--stack-limit`で変えられます。このデモでは、Zephyr自身の`logging`スレッドがわずかに超えます。自分のFWでは、`CONFIG_ZRI_THREADS=y`で有効にします。CPUを使い続けるスレッドがある場合は、`CONFIG_ZRI_AGENT_PRIORITY_OVERRIDE=y`と`CONFIG_ZRI_AGENT_PRIORITY`でAgentの優先度も上げてください。上げないとAgentが動けず、何も表示されません。
+表は1秒ごとに更新され、CPUを最も使ったスレッドが先頭に並びます。スタックの80%を超えて使ったスレッドには`STACK LOW`と表示されます。この値は`--stack-limit`で変えられます。自分のFWでは、`CONFIG_ZRI_THREADS=y`で有効にします。CPUを使い続けるスレッドがある場合は、`CONFIG_ZRI_AGENT_PRIORITY_OVERRIDE=y`と`CONFIG_ZRI_AGENT_PRIORITY`でAgentの優先度も上げてください。上げないとAgentが動けず、何も表示されません。
+
+周期処理のスレッドがなぜ遅れるのかを調べるには、FWの動きを記録します。どちらのデモでも使えます。
+
+```sh
+python3 -m zri trace 127.0.0.1 --save ~/trace --zephyr ~/zephyrproject/zephyr
+python3 -m zri intervals ~/trace main --zephyr ~/zephyrproject/zephyr
+```
+
+`trace`は1秒間(`--ms`で変更可)記録し、フォルダに保存します。その中の`trace.json`を[ui.perfetto.dev](https://ui.perfetto.dev)で開くと、すべてのスレッドと割り込みの動きを時系列で見られます。`intervals`は、スレッドが動き始める間隔の最小、平均、最大と、最も長い間隔で待たされていた間に何が動いていたかを表示します。デモの`main`スレッドは、100 msごとに動きます。
+
+自分のFWでは、`CONFIG_TRACING=y`、`CONFIG_TRACING_CTF=y`、`CONFIG_TRACING_SYNC=y`、`CONFIG_ZRI_TRACE=y`を設定します。`--zephyr`には、FWのビルドに使った版のZephyrを指定してください。記録は終わるまでRAMに置くので、記録できる長さは`CONFIG_ZRI_TRACE_BUFFER_SIZE`で決まります。すぐに満杯になる場合は、`CONFIG_TRACING_SYSCALL=n`などで不要なイベントを減らしてください。UARTに出すログは、1文字ごとにこのイベントを2件生みます。記録中は、各スレッドがスタックを余分に使います(QEMUでは最大172バイト)。余裕があるかを`threads`で確かめてください。
 
 `python3 -m zri watch 127.0.0.1`を実行すると、1秒ごとにメッセージが表示され、接続を確認できます。
 
