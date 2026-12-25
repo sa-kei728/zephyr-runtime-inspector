@@ -25,13 +25,13 @@ def needs_zephyr(test_class):
     return on_linux(has_workspace(test_class))
 
 
-def start_west(*arguments, **options):
+def start_west(*arguments, stdout=subprocess.PIPE, **options):
     return subprocess.Popen(
         ["west", *arguments],
         cwd=WORKSPACE,
         env={**os.environ, "PATH": f"{WORKSPACE}/.venv/bin:{os.environ['PATH']}"},
         stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
+        stdout=stdout,
         stderr=subprocess.STDOUT,
         text=True,
         **options,
@@ -77,6 +77,30 @@ def run_in_qemu(directory, last_line):
             watchdog.cancel()
             stop()
     raise AssertionError(f"QEMU did not print {last_line!r}\n{''.join(lines)}")
+
+
+def start_in_qemu(test_class, directory, port):
+    """Run a build until the tests of the class end. Return once it greets the Host on the port."""
+    console = directory / "console.txt"
+    with console.open("wb") as output:
+        qemu = start_west("build", "-d", directory, "-t", "run", stdout=output, start_new_session=True)
+
+    def stop():
+        with contextlib.suppress(ProcessLookupError):  # when it has failed by itself
+            os.killpg(qemu.pid, signal.SIGKILL)
+        qemu.wait()
+
+    test_class.addClassCleanup(stop)
+    deadline = time.monotonic() + 30
+    while True:
+        # QEMU itself accepts the connection, even while the firmware does not listen yet.
+        with contextlib.suppress(OSError):
+            with socket.create_connection(("127.0.0.1", port), timeout=1) as connection:
+                if connection.recv(1):
+                    return
+        if qemu.poll() is not None or time.monotonic() > deadline:
+            raise AssertionError(f"no hello from QEMU\n{console.read_text(errors='replace')}")
+        time.sleep(0.1)
 
 
 @contextlib.contextmanager
