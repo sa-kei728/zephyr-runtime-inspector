@@ -12,6 +12,7 @@ from .boot import report
 from .elf import ElfError, function_names
 from .measurement import from_messages
 from .protocol import MAX_LINE, Boot, ProtocolError, parse_beat, parse_boot_or_beat, parse_hello, parse_init
+from .result_file import to_json
 
 
 def read_line(stream):
@@ -61,6 +62,9 @@ def boot(args):
     now = datetime.now(timezone.utc).replace(microsecond=0)
     measurement = from_messages(now, hello, records, inits, names)
     print(report(measurement, args.by_time))
+    if args.save:
+        with open(args.save, "x", encoding="utf-8", newline="\n") as file:
+            file.write(to_json(measurement))
 
 
 def main():
@@ -78,9 +82,12 @@ def main():
     boot_parser = commands.add_parser("boot", parents=[target], help="show how long each boot step took")
     boot_parser.add_argument("--elf", type=Path, metavar="FILE", help="show function names from this firmware file")
     boot_parser.add_argument("--by-time", action="store_true", help="show the slowest steps first")
+    boot_parser.add_argument("--save", type=Path, metavar="FILE", help="save the result to this new file (needs --elf)")
     boot_parser.set_defaults(run=boot)
 
     args = parser.parse_args()
+    if args.run is boot and args.save and not args.elf:
+        boot_parser.error("--save needs --elf, because addresses differ in each build")
     try:
         args.run(args)
     except (OSError, ProtocolError, ElfError) as error:
