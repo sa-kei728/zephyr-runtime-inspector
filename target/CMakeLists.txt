@@ -21,3 +21,8 @@ if(CONFIG_ZRI_THREADS)
   zephyr_library_named(zri_threads)
   zephyr_library_sources(src/threads.c)
 endif()
+
+if(CONFIG_ZRI_TRACE)
+  zephyr_library_named(zri_trace)
+  zephyr_library_sources(src/trace.c)
+endif()

@@ -48,6 +48,17 @@ int zri_transport_send(const char *data, size_t len)
 	return 0;
 }
 
+void zri_transport_flush(int timeout_ms)
+{
+	const int64_t end = k_uptime_get() + timeout_ms;
+	int unconfirmed;
+
+	while (zsock_ioctl(peer, ZFD_IOCTL_FIONWRITE, &unconfirmed) == 0 && unconfirmed > 0 &&
+	       k_uptime_get() < end) {
+		k_msleep(1);
+	}
+}
+
 int zri_transport_receive(char *buffer, size_t size, int timeout_ms)
 {
 	struct zsock_pollfd pollfd = {.fd = peer, .events = ZSOCK_POLLIN};
