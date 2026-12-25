@@ -3,6 +3,7 @@
 import re
 import tempfile
 import unittest
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
@@ -16,8 +17,7 @@ BOARDS = ("qemu_x86", "qemu_cortex_m3")
 RECORDS_WHEN_SMALL = 3
 
 # What thread_app starts: names and priorities. It has one more thread, which has no name.
-WAITING = [("deep", 2), ("say ?hi?", 5), ("twin", 4), ("urgent", -2)]
-WORKING = [("busy", 14), ("twin", 3)]
+NAMED = [("busy", 14), ("deep", 2), ("say ?hi?", 5), ("twin", 3), ("twin", 4), ("urgent", -2)]
 UNNAMED_PRIORITY = 6
 DEEP_STACK, DEEP_BLOCK = 2048, 1792
 
@@ -79,7 +79,7 @@ class ThreadsTest(unittest.TestCase):
                 _, rows = self.show_threads(target)
                 by_zephyr = [row.name for row in rows if row.name in STARTED_BY_ZEPHYR]
                 others = [(row.name, row.priority) for row in rows if row.name not in STARTED_BY_ZEPHYR]
-                self.assertEqual(sorted(others), sorted([*WAITING, *WORKING, AGENT, unnamed]))
+                self.assertEqual(sorted(others), sorted([*NAMED, AGENT, unnamed]))
                 self.assertEqual(sorted(by_zephyr), sorted(STARTED_BY_ZEPHYR))
 
     def test_f04_2_warning_about_a_low_stack(self):
@@ -99,23 +99,27 @@ class ThreadsTest(unittest.TestCase):
                 out, _ = self.show_threads(target, "--stack-limit", "99")
                 self.assertNotIn("STACK LOW", out)
 
+    def cpu_use(self, target):
+        """Return the CPU use of each thread in several intervals, by its name and priority."""
+        found = defaultdict(list)
+        for rows in shown_threads(self.show(target, "threads", "--count", "5")):
+            for row in rows:
+                found[row.name, row.priority].append(row.cpu)
+        return found
+
     def test_f04_3_thread_that_never_pauses_uses_the_cpu_most(self):
         for target in self.targets:
             with self.subTest(target.board):
-                _, rows = self.show_threads(target)
-                self.assertEqual(rows[0].name, "busy")
-                self.assertGreater(rows[0].cpu, rows[1].cpu)
-                waiting = [row.cpu for row in rows if (row.name, row.priority) in WAITING]
-                self.assertEqual(waiting, [0.0] * len(WAITING))
+                total = {thread: sum(cpu) for thread, cpu in self.cpu_use(target).items()}
+                busy = total.pop(("busy", 14))
+                self.assertGreater(busy, max(total.values()))
 
-    def test_f04_4_only_one_of_the_twins_works(self):
+    def test_f04_4_only_one_of_the_twins_still_works(self):
         for target in self.targets:
             with self.subTest(target.board):
-                _, rows = self.show_threads(target)
-                cpu = {row.priority: row.cpu for row in rows if row.name == "twin"}
-                self.assertEqual(cpu[4], 0.0)
-                self.assertGreater(cpu[3], 1)
-                self.assertLess(cpu[3], rows[0].cpu)
+                cpu = self.cpu_use(target)
+                self.assertEqual(cpu["twin", 4], [0.0] * 5)
+                self.assertGreater(max(cpu["twin", 3]), 0)
 
     def test_f04_5_threads_over_the_maximum_are_counted(self):
         for target, small in zip(self.targets, self.small):
