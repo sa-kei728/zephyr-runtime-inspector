@@ -13,7 +13,7 @@
 | [F01](features/F01-connection.md) | native_simとTCP接続の土台 | 完了 |
 | [F02](features/F02-boot-time.md) | 起動時間の分析 | 完了 |
 | [F03](features/F03-compare.md) | FW間の比較と性能劣化の検出 | 完了 |
-| [F04](features/F04-thread-monitor.md) | ネットワーク経由のスレッド監視 | 未着手 |
+| [F04](features/F04-thread-monitor.md) | ネットワーク経由のスレッド監視 | 作業中 |
 | [F05](features/F05-scheduling.md) | スケジューリング分析 | 未着手 |
 | [F06](features/F06-hardware.md) | 実機対応 | 未着手 |
 
