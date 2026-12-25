@@ -4,7 +4,7 @@
 
 Thread Analyzer is part of Zephyr. It prints the stack and CPU usage of every thread to the console. You can use it without changing your code.
 
-> Taken from the official documents of Zephyr v4.5.1. We have not run these commands ourselves yet.
+> Taken from the official documents of Zephyr v4.5.1. We ran the commands in QEMU on 2026-12-26, but not on real hardware.
 
 ## Good for
 
@@ -25,18 +25,22 @@ west build -p -b qemu_x86 samples/synchronization -- \
 west build -t run
 ```
 
+The lines of the sample itself appear in between. To leave QEMU, press `Ctrl+A`, then `X`.
+
 To use it in your own application, add the same options to `prj.conf`. `CONFIG_QEMU_ICOUNT=n` is only for QEMU.
 
 ## Read the result
 
 ```text
-thread_a            : STACK: unused 648 usage 376 / 1024 (36 %); CPU: 9 %
+ thread_a            : STACK: unused  640 usage  384 / 1024 ( 37 %); CPU:   8 %
+                     : Total CPU cycles used: 90214068
 ```
 
-This thread has used up to 376 of its 1024 bytes of stack, and 9% of the CPU.
+This thread has used up to 384 of its 1024 bytes of stack, and 8% of the CPU.
 
 - The stack value is the **highest usage so far**. Run the heavy parts of your application before you trust it.
-- A high value for the `thread_analyzer` thread is the tool's own usage. If it is close to 100%, raise `CONFIG_THREAD_ANALYZER_AUTO_STACK_SIZE`.
+- `thread_analyzer` is the tool itself, `idle` is the time when nothing else ran, and `ISR0` is the stack for interrupts.
+- Look at the stack of `thread_analyzer` too. If it is close to 100%, raise `CONFIG_THREAD_ANALYZER_AUTO_STACK_SIZE`.
 
 ## Next step
 

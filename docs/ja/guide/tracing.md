@@ -4,7 +4,7 @@
 
 トレースは、スレッドの切り替え、割り込み、セマフォ待ちなど、カーネルの動作を記録する機能です。記録は時系列の図として見られます。このページでは、特別な機器や有償ツールがなくても使えるCTF(Common Trace Format)という形式を使います。
 
-> Zephyr v4.5.1の公式文書に基づいています。手元ではまだ実行していません。
+> Zephyr v4.5.1の公式文書に基づいています。2026-12-26に`native_sim`で実行して確かめました。Trace CompassとPerfettoのサイトでの表示と、実機での手順は確かめていません。
 
 ## 向いていること
 
@@ -27,7 +27,7 @@ LinuxかWSL2が必要です。ワークスペースの`zephyr`フォルダで実
 2. 形式を説明する`metadata`ファイルと、同じフォルダに置きます。
 
    ```sh
-   mkdir ctf
+   mkdir -p ctf
    mv channel0_0 ctf/
    cp subsys/tracing/ctf/tsdl/metadata ctf/
    ```
@@ -35,7 +35,7 @@ LinuxかWSL2が必要です。ワークスペースの`zephyr`フォルダで実
 3. 次のどちらかの方法で見ます。
 
    ```sh
-   # 端末で見る
+   # 端末で見る(qで終了)
    ./scripts/tracing/trace_viewer.py ctf/channel0_0
 
    # ブラウザーで見る: 変換した trace.json を https://ui.perfetto.dev で開く
