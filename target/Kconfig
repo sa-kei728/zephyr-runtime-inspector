@@ -3,6 +3,9 @@ menuconfig ZRI_AGENT
 	depends on NET_SOCKETS && NET_IPV4 && NET_TCP
 	help
 	  Report this firmware to the Zephyr Runtime Inspector Host over TCP.
+	  There is no authentication and no encryption: everybody who can
+	  reach the port can read the reports and start recordings. Enable
+	  this only in development builds, on a network that you trust.
 	  The application needs a VERSION file, which gives the firmware
 	  version. When disabled, nothing of the agent is compiled.
 
@@ -17,6 +20,9 @@ config ZRI_AGENT_BEAT_INTERVAL_MS
 	int "Milliseconds between beats"
 	range 1 3600000
 	default 1000
+	help
+	  The Host gives up when it hears nothing for 10 seconds. For longer
+	  intervals, raise its limit with --timeout.
 
 config ZRI_AGENT_STACK_SIZE
 	int "Stack size of the agent thread"

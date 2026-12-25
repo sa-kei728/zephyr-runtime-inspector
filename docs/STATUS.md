@@ -21,7 +21,10 @@
 
 ## 次の一手
 
-1. [F06](features/F06-hardware.md)に着手する。最初に、対象の実機を決める。
+[F06](features/F06-hardware.md)は、対象の実機が決まるまで保留する。候補の比較は[issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8)にある。それまでは、実機がなくてもできる作業を進める。
+
+1. 手引きのコマンドを実際に動かして確かめる。
+2. テストをGitHub Actionsで動かす。
 
 別のPCで再開するときは、先にF01の手順1と2で環境を作る。
 
@@ -29,7 +32,8 @@
 
 | 内容 | 決める時期 |
 |---|---|
-| 手引きのコマンドを実際に動かして確認する | F01の環境ができた後 |
+| 対象の実機([issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8)) | F06に着手する前 |
+| 手引きのコマンドを実際に動かして確認する | F06を保留している間 |
 
 ## 再開の手順
 
@@ -63,6 +67,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-26: Targetが黙ったらHostが終了するようにし([D-022](decisions.md))、認証は付けないと決めた([D-023](decisions.md))。F06の実機の候補を比べ、[issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8)に記録。
 - 2026-12-26: F05を実装。`proto`を5に上げた。記録中にスタックがあふれる問題を見つけ、既定値を上げて直した([D-021](decisions.md))。
 - 2026-12-26: F04を実装。`proto`を4に上げ、Zephyr自身のTCPスタックで接続を繰り返せるように、Hostの切断方法を変えた([D-018](decisions.md))。
 - 2026-12-25: 利用可能にならなくなったFWを、`compare`で劣化とするように変更([D-015](decisions.md))。

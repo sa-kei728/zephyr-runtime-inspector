@@ -1,10 +1,12 @@
-"""F01 on the Host side, without Zephyr: the command (F01-4) and message parsing."""
+"""F01 on the Host side, without Zephyr: the command (F01-4, F01-6) and message parsing."""
 
 import signal
+import socket
 import sys
+import time
 import unittest
 
-from host_cli import HOST_DIR, FakeTargetTest, finish, run_host
+from host_cli import HOST_DIR, FakeTargetTest, finish, run_host, start_zri
 
 sys.path.insert(0, str(HOST_DIR))
 
@@ -55,6 +57,41 @@ class CommandTest(FakeTargetTest):
     def test_refused_connection_is_an_error(self):
         self.server.close()
         self.assert_reports_error(run_host(self.port, "watch"))
+
+    def test_f01_6_silent_target_is_an_error(self):
+        for data in (b"", HELLO[:20], HELLO, HELLO + BEAT_1):
+            with self.subTest(data):
+                host, _ = self.serve(data, "watch", "--timeout", "0.3")
+                result = finish(host)
+                self.assert_reports_error(result)
+                self.assertIn("sent nothing for 0.3 s", result[2])
+                self.assertIn("--timeout", result[2])
+
+    def test_f01_6_only_silence_counts(self):
+        # The beats together take longer than the timeout.
+        host, client = self.serve(HELLO, "watch", "--count", "3", "--timeout", "1")
+        for beat in (BEAT_1, BEAT_2, BEAT_3):
+            time.sleep(0.5)
+            client.sendall(beat)
+        code, out, err = finish(host)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("beat 3", out)
+
+    @unittest.skipUnless(sys.platform == "linux", "only Linux leaves the connection unanswered here")
+    def test_f01_6_unanswered_connection_is_an_error(self):
+        # Nobody accepts, and the one place in the queue is taken.
+        with socket.create_server(("127.0.0.1", 0), backlog=0) as server:
+            port = server.getsockname()[1]
+            with socket.create_connection(("127.0.0.1", port)):
+                result = run_host(port, "watch", "--timeout", "0.3")
+        self.assert_reports_error(result)
+        self.assertIn("no connection to the Target within 0.3 s", result[2])
+
+    def test_timeout_must_be_a_usable_time(self):
+        for seconds in ("0", "-1", "nan", "inf", "86401", "soon"):
+            with self.subTest(seconds):
+                host = start_zri("watch", "127.0.0.1", f"--timeout={seconds}")
+                self.assertEqual(finish(host)[0], 2)
 
     @unittest.skipIf(sys.platform == "win32", "Windows cannot send SIGINT to one process")
     def test_ctrl_c_exits_cleanly(self):

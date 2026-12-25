@@ -74,7 +74,9 @@ python3 -m zri intervals ~/trace main --zephyr ~/zephyrproject/zephyr
 
 自分のFWでは、`CONFIG_TRACING=y`、`CONFIG_TRACING_CTF=y`、`CONFIG_TRACING_SYNC=y`、`CONFIG_ZRI_TRACE=y`を設定します。`--zephyr`には、FWのビルドに使った版のZephyrを指定してください。記録は終わるまでRAMに置くので、記録できる長さは`CONFIG_ZRI_TRACE_BUFFER_SIZE`で決まります。すぐに満杯になる場合は、`CONFIG_TRACING_SYSCALL=n`などで不要なイベントを減らしてください。UARTに出すログは、1文字ごとにこのイベントを2件生みます。記録中は、各スレッドがスタックを余分に使います(QEMUでは最大172バイト)。余裕があるかを`threads`で確かめてください。
 
-`python3 -m zri watch 127.0.0.1`を実行すると、1秒ごとにメッセージが表示され、接続を確認できます。
+`python3 -m zri watch 127.0.0.1`を実行すると、1秒ごとにメッセージが表示され、接続を確認できます。接続するコマンドはどれも、Targetから10秒間何も届かないと終了します。この長さは`--timeout`で変えられます。
+
+接続に認証と暗号化はありません。ポートに届く相手は、誰でもデータを読み、記録を始められます。Agentは、開発用のビルドでだけ有効にし、信頼できるネットワークで使ってください。
 
 `zephyr.exe`は、名前は`.exe`ですがLinuxの実行ファイル(ELF形式)です。Zephyrは`native_sim`のビルド結果にこの名前を付けます。同じ場所にできる`zephyr.elf`は途中で作られるファイルで、実行できません。
 
