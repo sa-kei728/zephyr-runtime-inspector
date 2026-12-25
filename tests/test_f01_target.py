@@ -16,7 +16,8 @@ from zephyr_target import build, connect, needs_zephyr, reserved_port, start_tar
 APP = Path(__file__).resolve().parent.parent / "target" / "app"
 
 BEAT_INTERVAL_MS = 100
-HELLO = {"type": "hello", "proto": 4, "fw": "0.1.0", "board": "native_sim", "zephyr": "4.5.1"}
+HELLO = {"type": "hello", "proto": 5, "fw": "0.1.0", "board": "native_sim", "zephyr": "4.5.1",
+         "trace_buffer": 16384}  # fmt: skip
 
 
 def seqs(output):
@@ -45,6 +46,8 @@ class TargetTest(unittest.TestCase):
                 Path(tmp.name, "off"),
                 "-DCONFIG_ZRI_AGENT=n",
                 "-DCONFIG_ZRI_BOOT=n",
+                # ZRI_TRACE is a member of a choice, so that "=n" cannot undo the "=y" of the app.
+                "-DCONFIG_TRACING=n",
             )
             cls.agent_on = agent_on.result()
             cls.agent_off = agent_off.result()

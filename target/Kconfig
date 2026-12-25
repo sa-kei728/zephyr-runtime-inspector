@@ -88,3 +88,53 @@ config ZRI_THREADS_MAX
 	  takes 24 bytes of RAM and THREAD_MAX_NAME_LEN more.
 
 endif # ZRI_THREADS
+
+# Zephyr's own list of outputs for traces. This file is read before Zephyr's. Without these
+# defaults, a build that has no serial port and chooses no output would get ZRI_TRACE.
+choice TRACING_BACKEND_CHOICE
+	default TRACING_BACKEND_UART
+	default TRACING_BACKEND_USB
+	default TRACING_BACKEND_POSIX
+	default TRACING_BACKEND_RAM
+
+config ZRI_TRACE
+	bool "Zephyr Runtime Inspector trace recorder"
+	depends on TRACING_CTF && TRACING_CTF_TIMESTAMP && TRACING_SYNC
+	depends on !SMP
+	select TRACING_HANDLE_HOST_CMD # starts with tracing disabled
+	help
+	  Record what the kernel does in RAM when the Host asks for it. The
+	  agent sends the record to the Host after the recording has ended,
+	  so that the sending is not in it. The Host needs the source tree of
+	  the Zephyr version of this firmware.
+
+	  While recording, each thread needs more of its stack: up to 172 bytes
+	  more in QEMU. Zephyr's idle and logging threads get larger stacks
+	  where the default is too small. Leave room in those of the
+	  application.
+
+endchoice
+
+config TRACING_BACKEND_NAME
+	default "zri_trace" if ZRI_TRACE
+
+# The idle thread needed 388 bytes while recording on qemu_x86. Zephyr's default is 320 there.
+config IDLE_STACK_SIZE
+	default 512 if ZRI_TRACE && X86 && !X86_64 && !COVERAGE_GCOV
+
+# The logging thread needed 848 bytes on qemu_x86 and 860 on qemu_riscv32. Zephyr's default is 768,
+# and larger in the builds that are left out here.
+config LOG_PROCESS_THREAD_STACK_SIZE
+	default 1024 if ZRI_TRACE && ((X86 && !X86_64) || (RISCV && !64BIT)) && !COVERAGE_GCOV && \
+		!LOG_BACKEND_FS && !LOG_BACKEND_NET && !NO_OPTIMIZATIONS && !ASSERT && !SPIN_VALIDATE
+
+config ZRI_TRACE_BUFFER_SIZE
+	int "Size of the trace buffer in bytes"
+	depends on ZRI_TRACE
+	range 1024 67108864
+	default 16384
+	help
+	  The buffer takes this much RAM all the time. When it is full, the
+	  rest of the recording is only counted. A switch from one thread to
+	  another takes 68 bytes. Three periodic threads, two of them running
+	  every 10 ms, filled about 40 KB in one second.

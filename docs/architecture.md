@@ -1,6 +1,6 @@
 # 全体仕様
 
-実装済みなのは、F01の接続部分、F02の起動時間の分析、F03の保存と比較、F04のスレッド監視です。実装しながら更新します。
+実装済みなのは、F01の接続部分、F02の起動時間の分析、F03の保存と比較、F04のスレッド監視、F05のスケジューリング分析です。実装しながら更新します。
 
 ## 構成
 
@@ -39,7 +39,7 @@ FWへの影響を抑えるため、Targetでは集計や整形をしません。
 | 環境 | 用途 | 使えないもの |
 |---|---|---|
 | native_sim | F01、F02、F03、F05の開発と自動テスト | Thread Analyzer(`depends on !ARCH_POSIX`のため) |
-| QEMU | F04の開発と自動テスト | IPv6(QEMUのユーザーモードネットワークの制限) |
+| QEMU | F04とF05の開発と自動テスト | IPv6(QEMUのユーザーモードネットワークの制限) |
 | 実機 | 性能の計測、F06 | - |
 
 **native_simとQEMUの計測値は、実機の性能を表しません。** 特にnative_simの時間はシミュレーション上のもので、通常のコードを実行しても進みません。この2つは、ツールが正しく動くかを確かめるために使います。
@@ -56,4 +56,4 @@ docs/      文書
 scripts/   開発用スクリプト
 ```
 
-TargetとHostの間のメッセージは、[F01](features/F01-connection.md)、[F02](features/F02-boot-time.md)、[F04](features/F04-thread-monitor.md)で決めています。保存するファイルの形式は[F03](features/F03-compare.md)で決めています。
+TargetとHostの間のメッセージは、[F01](features/F01-connection.md)、[F02](features/F02-boot-time.md)、[F04](features/F04-thread-monitor.md)、[F05](features/F05-scheduling.md)で決めています。保存するファイルの形式は[F03](features/F03-compare.md)と[F05](features/F05-scheduling.md)で決めています。

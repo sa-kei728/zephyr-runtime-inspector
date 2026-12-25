@@ -74,7 +74,8 @@ class BootTest(FakeTargetTest):
     def boot_in_qemu(self, executable):
         """Show the boot of a firmware that prints its report on the console."""
         console = run_in_qemu(executable.parent.parent, "end of report")
-        hello = {"type": "hello", "proto": 4, "fw": "0.1.0", "board": "qemu", "zephyr": "4.5.1"}
+        hello = {"type": "hello", "proto": 5, "fw": "0.1.0", "board": "qemu", "zephyr": "4.5.1",
+                 "trace_buffer": None}  # fmt: skip
         report = "".join(line for line in console if line.startswith("{"))
         host, _ = self.serve(f"{json.dumps(hello)}\n{report}".encode(), "boot", "--elf", executable)
         return self.succeeded(finish(host))

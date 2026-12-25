@@ -4,7 +4,7 @@
 
 > Boot-time breakdown, firmware-to-firmware performance comparison, and network-based runtime monitoring for Zephyr RTOS, plus a beginner-friendly guide to existing Zephyr tracing and profiling tools. Unofficial, work in progress.
 
-**Status:** early development. Boot-time breakdown and firmware comparison work on `native_sim` over TCP, and thread monitoring works in QEMU. The project has not run on real hardware yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
+**Status:** early development. Boot-time breakdown, firmware comparison, and scheduling analysis work on `native_sim` over TCP, and thread monitoring works in QEMU. The project has not run on real hardware yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
 
 ## What it will do
 
@@ -61,7 +61,18 @@ west build -d ~/zri-qemu -t run
 python3 -m zri threads 127.0.0.1
 ```
 
-The table is updated every second, with the thread that used the CPU most at the top. `STACK LOW` marks a thread that has used more than 80% of its stack; change the limit with `--stack-limit`. In this demo, Zephyr's own `logging` thread is just over it. In your own firmware, turn the report on with `CONFIG_ZRI_THREADS=y`. If a thread never pauses, also raise the priority of the agent with `CONFIG_ZRI_AGENT_PRIORITY_OVERRIDE=y` and `CONFIG_ZRI_AGENT_PRIORITY`. Otherwise the agent cannot run, and nothing is shown.
+The table is updated every second, with the thread that used the CPU most at the top. `STACK LOW` marks a thread that has used more than 80% of its stack; change the limit with `--stack-limit`. In your own firmware, turn the report on with `CONFIG_ZRI_THREADS=y`. If a thread never pauses, also raise the priority of the agent with `CONFIG_ZRI_AGENT_PRIORITY_OVERRIDE=y` and `CONFIG_ZRI_AGENT_PRIORITY`. Otherwise the agent cannot run, and nothing is shown.
+
+To find out why a periodic thread runs late, record what the firmware does. This works with both demos:
+
+```sh
+python3 -m zri trace 127.0.0.1 --save ~/trace --zephyr ~/zephyrproject/zephyr
+python3 -m zri intervals ~/trace main --zephyr ~/zephyrproject/zephyr
+```
+
+`trace` records for one second (change this with `--ms`) and saves a folder. Open `trace.json` from it at [ui.perfetto.dev](https://ui.perfetto.dev) to see every thread and interrupt on a timeline. `intervals` shows the shortest, average, and longest time between the starts of a thread, and what ran while the thread waited for the longest one. The demo's `main` thread wakes up every 100 ms.
+
+In your own firmware, set `CONFIG_TRACING=y`, `CONFIG_TRACING_CTF=y`, `CONFIG_TRACING_SYNC=y`, and `CONFIG_ZRI_TRACE=y`. `--zephyr` must point to the Zephyr version that the firmware was built with. The recording stays in RAM until it ends, so its length depends on `CONFIG_ZRI_TRACE_BUFFER_SIZE`. If the buffer fills up too early, leave out events that you do not need, for example with `CONFIG_TRACING_SYSCALL=n`: every character that is logged to a UART makes two of them. Each thread needs more stack while recording, up to 172 bytes more in QEMU. Check with `threads` that yours have room.
 
 `python3 -m zri watch 127.0.0.1` checks the connection by showing a message every second.
 

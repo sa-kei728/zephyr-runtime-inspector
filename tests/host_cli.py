@@ -123,6 +123,35 @@ def shown_threads(output):
     ]  # fmt: skip
 
 
+class Intervals(NamedTuple):
+    """The output of the intervals command, in ms."""
+
+    starts: int
+    span: float
+    shortest: float
+    average: float
+    longest: float
+    ended: float
+    ready: float
+    waited: float
+    ran: dict[str, float]
+
+
+INTERVALS = re.compile(
+    r".+: started (\d+) times in ([\d.]+) ms\n"
+    r"Interval: shortest ([\d.]+) ms, average ([\d.]+) ms, longest ([\d.]+) ms\n"
+    r"The longest ended at ([\d.]+) ms\. The thread was ready at ([\d.]+) ms, and waited ([\d.]+) ms for the CPU"
+    r"(?:\.| while these ran:)\n"
+    r"((?: *[\d.]+ ms  .+\n)*)"
+)
+
+
+def shown_intervals(output):
+    starts, *times, ran = INTERVALS.fullmatch(output).groups()
+    rows = re.findall(r"^ *([\d.]+) ms  (.+)$", ran, re.MULTILINE)
+    return Intervals(int(starts), *map(float, times), {name: float(ms) for ms, name in rows})
+
+
 class FakeTargetTest(unittest.TestCase):
     """Gives the Host prepared data instead of a real Target."""
 

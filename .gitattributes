@@ -4,4 +4,5 @@
 *.ps1 text eol=crlf
 /target/** text eol=lf
 /tests/boot_app/** text eol=lf
+/tests/schedule_app/** text eol=lf
 /tests/thread_app/** text eol=lf

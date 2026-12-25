@@ -4,6 +4,7 @@ import argparse
 import contextlib
 import itertools
 import math
+import os
 import shutil
 import socket
 import struct
@@ -15,10 +16,12 @@ from pathlib import Path
 from .boot import report
 from .compare import Limits, compare, render, warnings
 from .elf import ElfError, function_names
+from .intervals import ThreadChoiceError, analyze, render as render_intervals
 from .measurement import from_messages
-from .protocol import Beat, Boot, ProtocolError, Threads, read_messages
+from .protocol import Beat, Boot, ProtocolError, Threads, Trace, read_messages
 from .result_file import ResultFileError, from_json, to_json
 from .threads import compare_samples, thread_table
+from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError
 
 WORSE = 3  # exit code of compare
 LIMIT_HELP = f"exit with {WORSE} when a time grew by more than both limits (default: %(default)s)"
@@ -26,7 +29,7 @@ LIMIT_HELP = f"exit with {WORSE} when a time grew by more than both limits (defa
 
 @contextlib.contextmanager
 def connect(args):
-    """Show what the Target is. Give its hello and the messages that follow."""
+    """Show what the Target is. Give its hello, the messages that follow, and the connection."""
     with socket.create_connection((args.host, args.port)) as connection, connection.makefile("rb") as stream:
         # Leave with a reset (linger for 0 seconds). When the Target is still sending at a normal close,
         # the TCP of Zephyr v4.5.1 keeps the connection for about 20 seconds, and it has only a few.
@@ -34,7 +37,7 @@ def connect(args):
         messages = read_messages(stream)
         hello, _ = next(messages)
         print(f"firmware {hello.fw} on {hello.board}", flush=True)
-        yield hello, messages
+        yield hello, messages, connection
 
 
 def take(count, items):
@@ -44,7 +47,7 @@ def take(count, items):
 
 
 def watch(args):
-    with connect(args) as (_, messages):
+    with connect(args) as (_, messages, _):
         beats = (message for message, _ in messages if isinstance(message, Beat))
         for beat in take(args.count, beats):
             print(f"beat {beat.seq} at {beat.uptime_ms} ms", flush=True)
@@ -52,7 +55,7 @@ def watch(args):
 
 def boot(args):
     names = function_names(args.elf.read_bytes()) if args.elf else {}
-    with connect(args) as (hello, messages):
+    with connect(args) as (hello, messages, _):
         records, inits = next(messages)
         if not isinstance(records, Boot):
             sys.exit("error: the firmware has no boot records. Build it with CONFIG_ZRI_BOOT=y.")
@@ -65,7 +68,7 @@ def boot(args):
 
 
 def threads(args):
-    with connect(args) as (_, messages):
+    with connect(args) as (_, messages, _):
         first = next(sample for sample in messages if not isinstance(sample[0], Boot))
         if not isinstance(first[0], Threads):
             sys.exit("error: the firmware does not report its threads. Build it with CONFIG_ZRI_THREADS=y.")
@@ -87,6 +90,46 @@ def show_each(texts):
             columns = shutil.get_terminal_size().columns
             height = sum(max(1, math.ceil(len(line) / columns)) for line in text.split("\n"))
             separator = f"\x1b[{height}F\x1b[J"  # go up to the first line, and erase from there
+
+
+def zephyr_tree(args):
+    root = args.zephyr or os.environ.get("ZEPHYR_BASE")
+    if not root:
+        raise ZephyrTreeError("name the source tree of the firmware's Zephyr with --zephyr or ZEPHYR_BASE")
+    return ZephyrTree(Path(root))
+
+
+def trace(args):
+    zephyr = zephyr_tree(args)
+    if args.save.exists():
+        raise FileExistsError(f"{args.save} already exists")
+    with connect(args) as (hello, messages, connection):
+        if hello.trace_buffer is None:
+            sys.exit("error: the firmware cannot record a trace. Build it with CONFIG_ZRI_TRACE=y.")
+        zephyr.check_version(hello.zephyr)
+        print(f"recording for {args.ms} ms", flush=True)
+        connection.sendall(f"trace {args.ms}\n".encode())
+        recorded, data = next(message for message in messages if isinstance(message[0], Trace))
+    zephyr.save(args.save, data, recorded.address)
+    try:
+        events = zephyr.decode(args.save)
+        zephyr.convert(args.save)
+    except (OSError, ZephyrTreeError) as error:
+        raise ZephyrTreeError(f"{error}\nThe data of the trace is in {args.save}") from error
+
+    print(f"saved {len(events)} events of {(events[-1].time - events[0].time) / 1e6:.3f} ms to {args.save}\n")
+    if recorded.lost:
+        print(
+            f"Not recorded: {recorded.lost} more. "
+            f"Raise CONFIG_ZRI_TRACE_BUFFER_SIZE (now {hello.trace_buffer}) to record them."
+        )
+    print(f"Open {args.save / SAVED_FOR_PERFETTO} at https://ui.perfetto.dev, or find out why a thread runs late:")
+    print(f"  python3 -m zri intervals {args.save} THREAD")
+
+
+def intervals(args):
+    events = zephyr_tree(args).decode(args.folder)
+    print(render_intervals(analyze(events, args.thread)))
 
 
 def read_result(path):
@@ -113,10 +156,23 @@ def limit(text):
     return value
 
 
+def recording_time(text):
+    ms = int(text)
+    if ms not in range(1, 600_001):
+        raise ValueError
+    return ms
+
+
 def main():
     target = argparse.ArgumentParser(add_help=False)
     target.add_argument("host", help="address of the Target")
     target.add_argument("--port", type=int, default=4243, help="default: %(default)s")
+
+    zephyr = argparse.ArgumentParser(add_help=False)
+    zephyr.add_argument(
+        "--zephyr", type=Path, metavar="FOLDER",
+        help="source tree of the Zephyr version that the firmware was built with (default: ZEPHYR_BASE)",
+    )  # fmt: skip
 
     parser = argparse.ArgumentParser(prog="python3 -m zri", description=__doc__)
     commands = parser.add_subparsers(required=True, metavar="COMMAND")
@@ -139,6 +195,22 @@ def main():
     )  # fmt: skip
     threads_parser.set_defaults(run=threads)
 
+    trace_parser = commands.add_parser(
+        "trace", parents=[target, zephyr], help="record what the threads do, and save it"
+    )
+    trace_parser.add_argument("--save", type=Path, metavar="FOLDER", required=True, help="save to this new folder")
+    trace_parser.add_argument(
+        "--ms", type=recording_time, default=1000, metavar="N", help="record for N ms (default: %(default)s)"
+    )
+    trace_parser.set_defaults(run=trace)
+
+    intervals_parser = commands.add_parser(
+        "intervals", parents=[zephyr], help="show how regularly a thread runs, and what delayed it"
+    )
+    intervals_parser.add_argument("folder", type=Path, metavar="FOLDER", help="result of trace --save")
+    intervals_parser.add_argument("thread", metavar="THREAD", help="name of the thread, or its ID, such as 0x20000430")
+    intervals_parser.set_defaults(run=intervals)
+
     compare_parser = commands.add_parser("compare", help="show what got slower between two saved results")
     compare_parser.add_argument("old", type=Path, metavar="OLD", help="result of boot --save before the change")
     compare_parser.add_argument("new", type=Path, metavar="NEW", help="result of boot --save after the change")
@@ -151,7 +223,7 @@ def main():
         boot_parser.error("--save needs --elf, because addresses differ in each build")
     try:
         return args.run(args) or 0
-    except (OSError, ProtocolError, ElfError, ResultFileError) as error:
+    except (OSError, ProtocolError, ElfError, ResultFileError, ThreadChoiceError, ZephyrTreeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
