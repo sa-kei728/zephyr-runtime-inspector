@@ -63,7 +63,6 @@ class Peer:
         return json.loads(self.stream.readline())
 
     def next(self, kind):
-        """Skip to the next message of this type."""
         deadline = time.monotonic() + 10  # beats keep coming
         while (message := self.receive())["type"] != kind:
             self.test.assertLess(time.monotonic(), deadline, f"no {kind}")
@@ -127,9 +126,13 @@ class TraceTest(unittest.TestCase):
         return out
 
     def record(self, target, name="trace", ms=FITS_MS):
-        """Save a trace with the Host. Return the output, and the new folder."""
         folder = self.directory / f"{target.board}_{name}"
         return self.show(target, "trace", "--save", folder, "--ms", str(ms), "--zephyr", ZEPHYR), folder
+
+    def decode(self, name, trace, data):
+        zephyr, folder = ZephyrTree(ZEPHYR), self.directory / name
+        zephyr.save(folder, data, trace["address"])
+        return zephyr.decode(folder)
 
     def intervals(self, folder, thread="worker"):
         code, out, err = finish(start_zri("intervals", folder, thread, "--zephyr", ZEPHYR))
@@ -137,7 +140,6 @@ class TraceTest(unittest.TestCase):
         return shown_intervals(out)
 
     def for_perfetto(self, folder):
-        """Return the names of the threads, and the events, in the file for Perfetto."""
         events = json.loads((folder / "trace.json").read_text())["traceEvents"]
         threads = {event["args"]["name"] for event in events if event["name"] == "thread_name"}
         return threads, [event for event in events if event["ph"] != "M"]
@@ -202,11 +204,8 @@ class TraceTest(unittest.TestCase):
         peer.send(b"trace %d\n" % FITS_MS)
         time.sleep(FITS_MS / 1000 / 5)
         peer.send(b"x")
-        trace, data = peer.next_trace()
-
-        zephyr, folder = ZephyrTree(ZEPHYR), self.directory / "received"
-        zephyr.save(folder, data, trace["address"])
-        self.assertIn("net_recv_data_enter", {e.name for e in zephyr.decode(folder)})
+        events = self.decode("received", *peer.next_trace())
+        self.assertIn("net_recv_data_enter", {e.name for e in events})
 
     def test_f05_5_full_buffer(self):
         for target in self.targets:
@@ -291,9 +290,12 @@ class TraceTest(unittest.TestCase):
             with self.subTest(target.board):
                 peer = Peer(self, target)
                 peer.send(b"trace 400\ntrace 50\ntrace 200\n")
-                sizes = [peer.next_trace()[0]["bytes"] for _ in range(3)]
-                self.assertLess(sizes[1], sizes[2])
-                self.assertLess(sizes[2], sizes[0])
+                spans = []
+                for i in range(3):
+                    events = self.decode(f"{target.board}{i}", *peer.next_trace())
+                    spans.append((events[-1].time - events[0].time) / 1e6)
+                self.assertLess(spans[1], spans[2])
+                self.assertLess(spans[2], spans[0])
 
     def test_malformed_requests_are_ignored(self):
         malformed = [

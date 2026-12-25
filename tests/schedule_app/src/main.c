@@ -47,9 +47,11 @@ int main(void)
 	const int sock = zsock_socket(NET_AF_INET, NET_SOCK_DGRAM, NET_IPPROTO_UDP);
 
 	zri_app_ready();
-	while (true) {
+	for (int i = 0;; i++) {
 		zsock_sendto(sock, "x", 1, 0, (const struct net_sockaddr *)&address, sizeof(address));
-		LOG_INF("sent %d", 1);
+		if (i % 10 == 0) { /* Each character is several events. */
+			LOG_INF("sent %d", i);
+		}
 		k_sleep(K_MSEC(100));
 	}
 	return 0;
