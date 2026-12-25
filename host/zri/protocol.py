@@ -4,16 +4,20 @@ Everything received from the network is checked here.
 """
 
 import json
+from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import BinaryIO
 
-PROTO = 3
+PROTO = 4
 MAX_LINE = 4096
 
 INIT_LEVELS = ("EARLY", "PRE_KERNEL_1", "PRE_KERNEL_2", "POST_KERNEL", "APPLICATION", "SMP")
 UINT32 = range(2**32)
 HZ = range(1, 2**32)
 INT32 = range(-(2**31), 2**31)
-ADDRESS = range(2**64)
+UINT64 = range(2**64)
+ADDRESS = UINT64
+STACK = range(1, 2**32)
 
 
 class ProtocolError(Exception):
@@ -65,8 +69,68 @@ class Init:
     result: int
 
 
-def parse_hello(line: bytes) -> Hello:
-    message = _message(line, "hello")
+@dataclass(frozen=True)
+class Threads:
+    """One look at all threads. As many Thread messages follow as there are records."""
+
+    cycles: int  # of all threads together, idle ones included
+    records: int
+    lost: int
+
+
+@dataclass(frozen=True)
+class Thread:
+    id: int
+    name: str | None
+    prio: int
+    cycles: int
+    stack: int
+    used: int | None  # None: not measurable
+
+
+Message = Hello | Beat | Boot | Init | Threads | Thread
+
+# The order of the messages: what may come next, after the records that a message announces.
+NEXT = {
+    Hello: ("boot", "threads", "beat"),
+    Boot: ("threads", "beat"),
+    Threads: ("beat",),
+    Beat: ("threads", "beat"),
+}
+RECORDS = {Boot: "init", Threads: "thread"}
+
+
+def read_messages(stream: BinaryIO) -> Iterator[tuple[Message, list[Message]]]:
+    """Give each message, from the hello on, with the records that it announces."""
+    expected = ("hello",)
+    while True:
+        message = parse(_read_line(stream), *expected)
+        record = RECORDS.get(type(message))
+        records = [parse(_read_line(stream), record) for _ in range(message.records)] if record else []
+        yield message, records
+        expected = NEXT[type(message)]
+
+
+def _read_line(stream):
+    line = stream.readline(MAX_LINE)
+    if not line:
+        raise ConnectionError("the Target closed the connection")
+    return line
+
+
+def parse(line: bytes, *expected: str) -> Message:
+    if not line.endswith(b"\n"):
+        raise ProtocolError(f"message is cut off or longer than {MAX_LINE} bytes")
+    try:
+        message = json.loads(line)
+    except (ValueError, RecursionError) as error:
+        raise ProtocolError(f"message is not JSON: {line[:80]!r}") from error
+    if not isinstance(message, dict) or message.get("type") not in expected:
+        raise ProtocolError(f"expected a message of type {' or '.join(expected)}, got {line[:80]!r}")
+    return PARSERS[message["type"]](message)
+
+
+def _hello(message):
     proto = field(message, "proto", int)
     if proto != PROTO:
         raise UnsupportedProtocol(f"the Target uses protocol {proto}, but this Host supports only {PROTO}")
@@ -77,15 +141,11 @@ def parse_hello(line: bytes) -> Hello:
     )
 
 
-def parse_beat(line: bytes) -> Beat:
-    return _beat(_message(line, "beat"))
+def _beat(message):
+    return Beat(seq=field(message, "seq", int), uptime_ms=field(message, "uptime_ms", int))
 
 
-def parse_boot_or_beat(line: bytes) -> Boot | Beat:
-    """Parse what follows the hello. A Target without boot records goes on with its beats."""
-    message = _message(line, "boot", "beat")
-    if message["type"] == "beat":
-        return _beat(message)
+def _boot(message):
     return Boot(
         hz=number(message, "hz", HZ),
         records=number(message, "records", UINT32),
@@ -95,8 +155,7 @@ def parse_boot_or_beat(line: bytes) -> Boot | Beat:
     )
 
 
-def parse_init(line: bytes) -> Init:
-    message = _message(line, "init")
+def _init(message):
     return Init(
         level=init_level(message),
         fn=number(message, "fn", ADDRESS),
@@ -104,6 +163,36 @@ def parse_init(line: bytes) -> Init:
         span=span(message),
         result=number(message, "result", INT32),
     )
+
+
+def _threads(message):
+    return Threads(
+        cycles=number(message, "cycles", UINT64),
+        records=number(message, "records", UINT32),
+        lost=number(message, "lost", UINT32),
+    )
+
+
+def _thread(message):
+    stack = number(message, "stack", STACK)
+    return Thread(
+        id=number(message, "id", ADDRESS),
+        name=or_none(field, message, "name", str),
+        prio=number(message, "prio", INT32),
+        cycles=number(message, "cycles", UINT64),
+        stack=stack,
+        used=or_none(number, message, "used", range(stack + 1)),
+    )
+
+
+PARSERS = {
+    "hello": _hello,
+    "boot": _boot,
+    "init": _init,
+    "threads": _threads,
+    "thread": _thread,
+    "beat": _beat,
+}
 
 
 def init_level(message):
@@ -119,22 +208,6 @@ def span(message):
     if (start is None) != (end is None):
         raise ProtocolError(f"only one of start and end is null: {start}, {end}")
     return None if start is None else Span(start, end)
-
-
-def _beat(message):
-    return Beat(seq=field(message, "seq", int), uptime_ms=field(message, "uptime_ms", int))
-
-
-def _message(line, *kinds):
-    if not line.endswith(b"\n"):
-        raise ProtocolError(f"message is cut off or longer than {MAX_LINE} bytes")
-    try:
-        message = json.loads(line)
-    except (ValueError, RecursionError) as error:
-        raise ProtocolError(f"message is not JSON: {line[:80]!r}") from error
-    if not isinstance(message, dict) or message.get("type") not in kinds:
-        raise ProtocolError(f"expected a message of type {' or '.join(kinds)}, got {line[:80]!r}")
-    return message
 
 
 def field(message, key, kind):

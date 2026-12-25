@@ -17,7 +17,7 @@ native_simで動くZephyrアプリとHostをTCPでつなぎ、後の機能が使
 - 接続直後に、Targetが次の`hello`を送る。
 
   ```json
-  {"type": "hello", "proto": 3, "fw": "0.1.0", "board": "native_sim", "zephyr": "4.5.1"}
+  {"type": "hello", "proto": 4, "fw": "0.1.0", "board": "native_sim", "zephyr": "4.5.1"}
   ```
 
 - 続けて、一定間隔で`beat`を送る。`seq`は接続ごとに1から始まり、1ずつ増える。間隔は前の`beat`を送ってから数えるので、設定値より少し長くなる。
@@ -26,7 +26,7 @@ native_simで動くZephyrアプリとHostをTCPでつなぎ、後の機能が使
   {"type": "beat", "seq": 1, "uptime_ms": 1000}
   ```
 
-- `fw`には、アプリの`VERSION`ファイルの値を使う。`zephyr`は、ビルドに使ったZephyrの版(F03で追加し、`proto`を3に上げた)。
+- `fw`には、アプリの`VERSION`ファイルの値を使う。`zephyr`は、ビルドに使ったZephyrの版(F03で追加し、`proto`を3に上げた)。`proto`の現在の値は4で、[F04](F04-thread-monitor.md)で上げた。
 - Hostは`python3 -m zri watch アドレス`で起動する(F02でコマンドを分け、`proto`を2に上げた)。`proto`が未対応の値なら、その旨を表示して終了する。形式の正しくないメッセージもエラーにする。
 - 切断されたら、Targetは次の接続を待つ。前の接続の後始末が終わる前に次の接続が来ても、拒否せずに待たせる。
 - TargetのAgentは`CONFIG_ZRI_AGENT`で無効にできる。
@@ -89,5 +89,5 @@ native_simで動くZephyrアプリとHostをTCPでつなぎ、後の機能が使
 
 - Hostの受信にタイムアウトがない。Targetの電源断やケーブルの抜けでは、Ctrl+Cを押すまで待ち続ける。F06までに決める。
 - 接続に認証がなく、ネットワークから届く相手なら誰でも`hello`と`beat`を受け取れる。F06までに扱いを決める。
-- 動かして確かめたのは`native_sim`(32ビット版)だけ。Zephyr自身のTCPスタックではF04で、実機ではF06で確かめる。
+- 動かして確かめたのは、`native_sim`(32ビット版)と、Zephyr自身のTCPスタックを使うQEMU(F04)だけ。実機ではF06で確かめる。
 - F02以降でデータ量が増えたときに、JSONのままで足りるか。足りなければバイナリ形式を検討し、`proto`を上げる。

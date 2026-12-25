@@ -3,7 +3,10 @@
 import argparse
 import contextlib
 import itertools
+import math
+import shutil
 import socket
+import struct
 import sys
 from datetime import datetime, timezone
 from fractions import Fraction
@@ -13,63 +16,77 @@ from .boot import report
 from .compare import Limits, compare, render, warnings
 from .elf import ElfError, function_names
 from .measurement import from_messages
-from .protocol import MAX_LINE, Boot, ProtocolError, parse_beat, parse_boot_or_beat, parse_hello, parse_init
+from .protocol import Beat, Boot, ProtocolError, Threads, read_messages
 from .result_file import ResultFileError, from_json, to_json
+from .threads import compare_samples, thread_table
 
 WORSE = 3  # exit code of compare
 LIMIT_HELP = f"exit with {WORSE} when a time grew by more than both limits (default: %(default)s)"
 
 
-def read_line(stream):
-    line = stream.readline(MAX_LINE)
-    if not line:
-        raise ConnectionError("the Target closed the connection")
-    return line
-
-
 @contextlib.contextmanager
 def connect(args):
-    """Show what the Target is. Give its hello and the stream of the messages that follow."""
+    """Show what the Target is. Give its hello and the messages that follow."""
     with socket.create_connection((args.host, args.port)) as connection, connection.makefile("rb") as stream:
-        hello = parse_hello(read_line(stream))
+        # Leave with a reset (linger for 0 seconds). When the Target is still sending at a normal close,
+        # the TCP of Zephyr v4.5.1 keeps the connection for about 20 seconds, and it has only a few.
+        connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        messages = read_messages(stream)
+        hello, _ = next(messages)
         print(f"firmware {hello.fw} on {hello.board}", flush=True)
-        yield hello, stream
+        yield hello, messages
 
 
-def read_inits(stream, boot):
-    return [parse_init(read_line(stream)) for _ in range(boot.records)]
-
-
-def read_beats(stream):
-    first = parse_boot_or_beat(read_line(stream))
-    if isinstance(first, Boot):
-        read_inits(stream, first)
-    else:
-        yield first
-    while True:
-        yield parse_beat(read_line(stream))
+def take(count, items):
+    """Give this many of the items, or all when count is None."""
+    numbers = itertools.count() if count is None else range(count)
+    return (item for _, item in zip(numbers, items))
 
 
 def watch(args):
-    numbers = itertools.count() if args.count is None else range(args.count)
-    with connect(args) as (_, stream):
-        for _, beat in zip(numbers, read_beats(stream)):
+    with connect(args) as (_, messages):
+        beats = (message for message, _ in messages if isinstance(message, Beat))
+        for beat in take(args.count, beats):
             print(f"beat {beat.seq} at {beat.uptime_ms} ms", flush=True)
 
 
 def boot(args):
     names = function_names(args.elf.read_bytes()) if args.elf else {}
-    with connect(args) as (hello, stream):
-        records = parse_boot_or_beat(read_line(stream))
+    with connect(args) as (hello, messages):
+        records, inits = next(messages)
         if not isinstance(records, Boot):
             sys.exit("error: the firmware has no boot records. Build it with CONFIG_ZRI_BOOT=y.")
-        inits = read_inits(stream, records)
     now = datetime.now(timezone.utc).replace(microsecond=0)
     measurement = from_messages(now, hello, records, inits, names)
     print(report(measurement, args.by_time))
     if args.save:
         with open(args.save, "x", encoding="utf-8", newline="\n") as file:
             file.write(to_json(measurement))
+
+
+def threads(args):
+    with connect(args) as (_, messages):
+        first = next(sample for sample in messages if not isinstance(sample[0], Boot))
+        if not isinstance(first[0], Threads):
+            sys.exit("error: the firmware does not report its threads. Build it with CONFIG_ZRI_THREADS=y.")
+        samples = itertools.chain([first], (sample for sample in messages if isinstance(sample[0], Threads)))
+        tables = (
+            thread_table(compare_samples(before, after), after[0].lost, args.stack_limit)
+            for before, after in itertools.pairwise(samples)
+        )
+        show_each(take(args.count, tables))
+
+
+def show_each(texts):
+    """Print one text after another. On a terminal, each takes the place of the one before."""
+    separator = ""
+    for text in texts:
+        print(separator + text, flush=True)
+        separator = "\n"
+        if sys.stdout.isatty():
+            columns = shutil.get_terminal_size().columns
+            height = sum(max(1, math.ceil(len(line) / columns)) for line in text.split("\n"))
+            separator = f"\x1b[{height}F\x1b[J"  # go up to the first line, and erase from there
 
 
 def read_result(path):
@@ -113,6 +130,14 @@ def main():
     boot_parser.add_argument("--by-time", action="store_true", help="show the slowest steps first")
     boot_parser.add_argument("--save", type=Path, metavar="FILE", help="save the result to this new file (needs --elf)")
     boot_parser.set_defaults(run=boot)
+
+    threads_parser = commands.add_parser("threads", parents=[target], help="show the CPU and stack use of each thread")
+    threads_parser.add_argument("--count", type=int, metavar="N", help="exit after N tables")
+    threads_parser.add_argument(
+        "--stack-limit", type=limit, default="80", metavar="P",
+        help="warn when a thread has used more than P%% of its stack (default: %(default)s)",
+    )  # fmt: skip
+    threads_parser.set_defaults(run=threads)
 
     compare_parser = commands.add_parser("compare", help="show what got slower between two saved results")
     compare_parser.add_argument("old", type=Path, metavar="OLD", help="result of boot --save before the change")
