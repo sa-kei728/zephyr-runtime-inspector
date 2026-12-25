@@ -4,7 +4,7 @@
 
 > Boot-time breakdown, firmware-to-firmware performance comparison, and network-based runtime monitoring for Zephyr RTOS, plus a beginner-friendly guide to existing Zephyr tracing and profiling tools. Unofficial, work in progress.
 
-**Status:** early development. Boot-time breakdown and firmware comparison work on `native_sim` over TCP. The project has not run on real hardware yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
+**Status:** early development. Boot-time breakdown and firmware comparison work on `native_sim` over TCP, and thread monitoring works in QEMU. The project has not run on real hardware yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
 
 ## What it will do
 
@@ -49,6 +49,19 @@ python3 -m zri compare ~/old.json ~/new.json
 ```
 
 The largest slowdown comes first. `compare` exits with 3 when a time grew by more than both 10% and 1 ms, so a CI job can fail on it. Change the limits with `--limit-percent` and `--limit-ms`. It also exits with 3 when the old firmware called `zri_app_ready()` and the new one had not called it by the time you saved its boot. Wait until the application is ready before you run `boot --save`.
+
+To watch the threads, run the demo app in QEMU, because stack use has no meaning on `native_sim`. Stop the `native_sim` demo first: both use port 4243.
+
+```sh
+# Terminal 1: build and run the demo app in QEMU (leave with Ctrl+A, then X)
+west build -b qemu_x86 -d ~/zri-qemu <repository>/target/app
+west build -d ~/zri-qemu -t run
+
+# Terminal 2: show the CPU and stack use of each thread
+python3 -m zri threads 127.0.0.1
+```
+
+The table is updated every second, with the thread that used the CPU most at the top. `STACK LOW` marks a thread that has used more than 80% of its stack; change the limit with `--stack-limit`. In this demo, Zephyr's own `logging` thread is just over it. In your own firmware, turn the report on with `CONFIG_ZRI_THREADS=y`. If a thread never pauses, also raise the priority of the agent with `CONFIG_ZRI_AGENT_PRIORITY_OVERRIDE=y` and `CONFIG_ZRI_AGENT_PRIORITY`. Otherwise the agent cannot run, and nothing is shown.
 
 `python3 -m zri watch 127.0.0.1` checks the connection by showing a message every second.
 
