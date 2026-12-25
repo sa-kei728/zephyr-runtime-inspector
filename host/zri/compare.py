@@ -52,6 +52,14 @@ class Comparison:
     def slower(self) -> list[Change]:
         return [change for change in self.changed + self.reached if change.is_slower(self.limits)]
 
+    @property
+    def no_longer_ready(self) -> bool:
+        return self.old.ready is not None and self.new.ready is None
+
+    @property
+    def is_worse(self) -> bool:
+        return bool(self.slower) or self.no_longer_ready
+
 
 def compare(old: Measurement, new: Measurement, limits: Limits) -> Comparison:
     old_steps, new_steps = _by_identity(old.steps), _by_identity(new.steps)
@@ -112,6 +120,9 @@ def render(comparison: Comparison) -> str:
 
     names = ", ".join(change.name for change in slower)
     allowed = f"{_number(limits.percent)}% and {_number(limits.ms)} ms"
+    verdict = [f"SLOWER by more than {allowed}: {names}" if slower else f"Nothing is slower by more than {allowed}."]
+    if comparison.no_longer_ready:
+        verdict.append("NOT READY: NEW was saved before zri_app_ready() was called, or it is never called.")
     paragraphs = [
         [_describe("OLD", old), _describe("NEW", new)],
         table("STEP", comparison.changed),
@@ -124,7 +135,7 @@ def render(comparison: Comparison) -> str:
         ),
         [f"Same time: {comparison.same_time} step{'' if comparison.same_time == 1 else 's'}"],
         table("REACHED", comparison.reached),
-        [f"SLOWER by more than {allowed}: {names}" if slower else f"Nothing is slower by more than {allowed}."],
+        verdict,
     ]
     return "\n\n".join("\n".join(lines) for lines in paragraphs if lines)
 

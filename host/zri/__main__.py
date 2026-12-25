@@ -16,8 +16,8 @@ from .measurement import from_messages
 from .protocol import MAX_LINE, Boot, ProtocolError, parse_beat, parse_boot_or_beat, parse_hello, parse_init
 from .result_file import ResultFileError, from_json, to_json
 
-SLOWER = 3  # exit code of compare
-LIMIT_HELP = f"exit with {SLOWER} when a time grew by more than both limits (default: %(default)s)"
+WORSE = 3  # exit code of compare
+LIMIT_HELP = f"exit with {WORSE} when a time grew by more than both limits (default: %(default)s)"
 
 
 def read_line(stream):
@@ -85,7 +85,7 @@ def compare_results(args):
         print(f"warning: {warning}", file=sys.stderr)
     comparison = compare(old, new, Limits(args.limit_percent, args.limit_ms))
     print(render(comparison))
-    return SLOWER if comparison.slower else 0
+    return WORSE if comparison.is_worse else 0
 
 
 def limit(text):

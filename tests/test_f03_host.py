@@ -350,6 +350,34 @@ class CompareTest(ResultFileTest):
         _, out = self.compare([], [])
         self.assertRegex(out.splitlines()[-1], r"\b10%.*\b1 ms")
 
+    def test_f03_7_no_longer_ready(self):
+        steps = [step("a", 1000)]
+        ready, not_ready = {"ready": 1000}, {"ready": None}
+        for old, new, expected in (
+            (ready, not_ready, 3),
+            (ready, ready, 0),
+            (not_ready, ready, 0),
+            (not_ready, not_ready, 0),
+        ):
+            with self.subTest(old=old, new=new):
+                code, out = self.compare(steps, steps, old_boot=old, new_boot=new)
+                self.assertEqual(code, expected)
+                self.assertEqual("NOT READY" in out.splitlines()[-1], expected == 3)
+
+    def test_f03_7_ready_at_a_time_that_is_not_measurable(self):
+        # Without a trusted time, ready is not measurable, but it was still reached.
+        steps = [step("a", None)]
+        ready, not_ready = {"ready": 1000}, {"ready": None}
+        self.assertEqual(self.compare(steps, steps, old_boot=ready, new_boot=ready)[0], 0)
+        self.assertEqual(self.compare(steps, steps, old_boot=ready, new_boot=not_ready)[0], 3)
+
+    def test_f03_7_slower_and_no_longer_ready(self):
+        code, out = self.compare([step("a", 1000)], [step("a", 9000)], new_boot={"ready": None})
+        self.assertEqual(code, 3)
+        slower, not_ready = out.splitlines()[-2:]
+        self.assertRegex(slower, r"^SLOWER .*: a$")
+        self.assertIn("NOT READY", not_ready)
+
     def test_main_or_ready_not_known(self):
         steps = [step("a", 1000)]
         zero = ("--limit-percent", "0", "--limit-ms", "0")
@@ -358,14 +386,14 @@ class CompareTest(ResultFileTest):
         code, out = self.compare(steps, steps, *zero, old_boot=known, new_boot=slower)
         self.assertEqual(code, 3)
         self.assertNotIn("unknown", out)
-        for old, new, shown in (
-            (known, unknown, r"1\.000 ms +unknown"),
-            (unknown, slower, r"unknown +9\.000 ms"),
-            (unknown, unknown, r"unknown +unknown"),
+        for old, new, shown, expected in (
+            (known, unknown, r"1\.000 ms +unknown", 3),  # F03-7
+            (unknown, slower, r"unknown +9\.000 ms", 0),
+            (unknown, unknown, r"unknown +unknown", 0),
         ):
             with self.subTest(old=old, new=new):
                 code, out = self.compare(steps, steps, *zero, old_boot=old, new_boot=new)
-                self.assertEqual(code, 0)
+                self.assertEqual(code, expected)
                 self.assertRegex(out, rf"(?m)^ *{shown} +ready  cannot be compared$")
                 self.assertEqual([change.name for change in shown_changes(out)], ["main()"])
 
