@@ -41,7 +41,6 @@ def run_host(port, command, *options):
 
 
 def run_compare(old, new, *options):
-    """Compare two result files. Return the exit code, stdout, and stderr."""
     return finish(start_zri("compare", old, new, *options))
 
 

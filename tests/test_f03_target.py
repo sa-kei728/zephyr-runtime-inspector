@@ -33,7 +33,6 @@ class CompareTest(unittest.TestCase):
         self.directory = Path(directory.name)
 
     def save(self, executable, name):
-        """Run a firmware, save its boot, and return the file."""
         path = self.directory / name
         target = start_target(self, executable, self.port)
         code, _, err = run_host(self.port, "boot", "--elf", executable, "--save", path)

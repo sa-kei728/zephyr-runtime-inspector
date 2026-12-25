@@ -89,7 +89,7 @@ def compare_results(args):
 
 
 def limit(text):
-    # repr() gives the decimal number back that the user typed, which a float only comes close to.
+    # For up to 15 digits, repr() gives the number that the user typed. The float itself only comes close.
     value = Fraction(repr(float(text)))
     if value < 0:
         raise ValueError
