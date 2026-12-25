@@ -1,0 +1,4 @@
+name: zephyr-runtime-inspector
+build:
+  cmake: .
+  kconfig: Kconfig

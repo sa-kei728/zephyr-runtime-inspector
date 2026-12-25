@@ -4,7 +4,7 @@
 
 > Zephyr RTOS向けに、起動時間の内訳表示、FWバージョン間の性能比較、ネットワーク経由の実行時監視を行うツールです。既存のトレース・プロファイリングツールを使い始めるための手引きも載せています。非公式・開発中です。
 
-**現在の状況:** 計画段階です。ツール本体はまだありません。[既存ツールの手引き](docs/ja/guide/README.md)は初稿を読めます。
+**現在の状況:** 開発の初期段階です。`native_sim`で動くアプリに接続し、FWのバージョンを表示できます。計測機能はまだありません。[既存ツールの手引き](docs/ja/guide/README.md)は初稿を読めます。
 
 ## できるようにすること
 
@@ -21,9 +21,26 @@
 
 これらの疑問の多くには、Zephyrの既存ツールで答えられます。このプロジェクトは、それらの置き換えを目指しません。目的に合うツールを選んで使い始められるように、[手引き](docs/ja/guide/README.md)を用意しています。たとえば、デバッグプローブがあってスレッドの様子を見たい場合は、[ZView](docs/ja/guide/zview.md)が向いています。
 
+## 接続を試す
+
+LinuxまたはWSL2と、`~/zephyrproject`に入れた[Zephyr v4.5.1](https://docs.zephyrproject.org/4.5.0/develop/getting_started/index.html)が必要です。環境の作り方は[F01の手順1](docs/features/F01-connection.md#作業手順)にあります。
+
+```sh
+# 端末1: デモアプリをビルドして動かす
+cd ~/zephyrproject && source .venv/bin/activate
+west build -b native_sim -d ~/zri-demo <リポジトリ>/target/app
+~/zri-demo/zephyr/zephyr.exe
+
+# 端末2: 接続する
+cd <リポジトリ>/host
+python3 -m zri 127.0.0.1
+```
+
+`zephyr.exe`は、名前は`.exe`ですがLinuxの実行ファイル(ELF形式)です。Zephyrは`native_sim`のビルド結果にこの名前を付けます。同じ場所にできる`zephyr.elf`は途中で作られるファイルで、実行できません。
+
 ## 開発
 
-確認用のスクリプトには、Python 3.12以降が必要です。追加のパッケージはいりません。
+確認用のスクリプトには、Python 3.12以降が必要です。追加のパッケージはいりません。デモアプリを動かすテストには上記のZephyr環境も必要で、ない場合はスキップされます。
 
 ```sh
 python3 scripts/check_docs.py          # 要求、機能、テスト、リンクの整合を確認

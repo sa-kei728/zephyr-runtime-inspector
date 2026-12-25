@@ -16,7 +16,7 @@ Zephyr Runtime Inspector measures boot time, compares firmware versions, and mon
 Run them on Linux or WSL2.
 
 - Check documents: `python3 scripts/check_docs.py`
-- Test: `python3 -m unittest discover tests`
+- Test: `python3 -m unittest discover tests`. The target tests need Zephyr in `~/zephyrproject` (or `ZEPHYR_WORKSPACE`); a skipped test has not passed.
 
 ## Working rules
 

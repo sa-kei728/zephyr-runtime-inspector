@@ -6,11 +6,11 @@
 
 ## 現在地
 
-Zephyrの開発環境ができ、公式サンプルとのTCP通信を確認した段階です。ツール本体のコードはまだありません。
+`native_sim`で動くAgentにHostがTCPでつながり、FWのバージョンと定期的なメッセージを表示できる段階です。計測機能はまだありません。
 
 | 機能 | 内容 | 状態 |
 |---|---|---|
-| [F01](features/F01-connection.md) | native_simとTCP接続の土台 | 作業中 |
+| [F01](features/F01-connection.md) | native_simとTCP接続の土台 | 完了 |
 | [F02](features/F02-boot-time.md) | 起動時間の分析 | 未着手 |
 | [F03](features/F03-compare.md) | FW間の比較と性能劣化の検出 | 未着手 |
 | [F04](features/F04-thread-monitor.md) | ネットワーク経由のスレッド監視 | 未着手 |
@@ -21,8 +21,7 @@ Zephyrの開発環境ができ、公式サンプルとのTCP通信を確認し�
 
 ## 次の一手
 
-1. [F01の手順4](features/F01-connection.md#作業手順)に沿って、受け入れ条件F01-1からF01-5のテストを`tests/`に書く。
-2. `target/`と`host/`を作り、テストを通す。
+1. [F02](features/F02-boot-time.md)に着手する。最初に、システムタイマーが動く前の時刻をどう得るかを決める。
 
 別のPCで再開するときは、先にF01の手順1と2で環境を作る。
 
@@ -66,6 +65,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-25: F01を実装。受け入れ条件のテストがすべて通った。残る課題はF01の未決事項に記録。
 - 2026-12-25: WSL2にZephyr v4.5.1とSDK 1.0.1を導入し、`echo_server`とのTCP通信を確認。Zephyrの版を固定([D-009](decisions.md))。
 - 2026-12-25: Windows側で編集し、ビルドとテストはWSL2で動かす形に決定。再開と環境構築の手順を具体化。
 - 2026-12-25: 文書のひな型を作成。Zephyr v4.5.1のソースを読み、Thread Analyzerがnative_simで使えないことなどを確認し、[決定記録](decisions.md)に反映。

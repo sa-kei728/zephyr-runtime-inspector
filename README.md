@@ -4,7 +4,7 @@
 
 > Boot-time breakdown, firmware-to-firmware performance comparison, and network-based runtime monitoring for Zephyr RTOS, plus a beginner-friendly guide to existing Zephyr tracing and profiling tools. Unofficial, work in progress.
 
-**Status:** planning. The tool itself does not exist yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
+**Status:** early development. The Host can connect to an app on `native_sim` and show its firmware version, but nothing is measured yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
 
 ## What it will do
 
@@ -21,9 +21,26 @@ Development starts on Zephyr's `native_sim` and QEMU, and moves to real hardware
 
 Zephyr already has good tools for many of these questions, and this project does not try to replace them. The [guide](docs/guide/README.md) helps you pick one and get started. For example, if you have a debug probe and want to watch threads, use [ZView](docs/guide/zview.md).
 
+## Try the connection
+
+This needs Linux or WSL2 with [Zephyr v4.5.1](https://docs.zephyrproject.org/4.5.0/develop/getting_started/index.html) in `~/zephyrproject`.
+
+```sh
+# Terminal 1: build and run the demo app
+cd ~/zephyrproject && source .venv/bin/activate
+west build -b native_sim -d ~/zri-demo <repository>/target/app
+~/zri-demo/zephyr/zephyr.exe
+
+# Terminal 2: connect to it
+cd <repository>/host
+python3 -m zri 127.0.0.1
+```
+
+Despite its name, `zephyr.exe` is a Linux executable (ELF). Zephyr uses this name for `native_sim` builds. The `zephyr.elf` next to it is an intermediate file and cannot be run.
+
 ## Development
 
-The checks need Python 3.12 or later and no other packages.
+The checks need Python 3.12 or later and no other packages. Tests that run the demo app also need the Zephyr environment above, and are skipped without it.
 
 ```sh
 python3 scripts/check_docs.py          # requirements, features, tests, and links agree
