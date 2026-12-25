@@ -64,8 +64,9 @@ class Peer:
 
     def next(self, kind):
         """Skip to the next message of this type."""
+        deadline = time.monotonic() + 10  # beats keep coming
         while (message := self.receive())["type"] != kind:
-            pass
+            self.test.assertLess(time.monotonic(), deadline, f"no {kind}")
         return message
 
     def next_trace(self):
