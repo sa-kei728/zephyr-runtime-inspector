@@ -1,0 +1,25 @@
+menuconfig ZRI_AGENT
+	bool "Zephyr Runtime Inspector agent"
+	depends on NET_SOCKETS && NET_IPV4 && NET_TCP
+	help
+	  Report this firmware to the Zephyr Runtime Inspector Host over TCP.
+	  The application needs a VERSION file, which gives the firmware
+	  version. When disabled, nothing of the agent is compiled.
+
+if ZRI_AGENT
+
+config ZRI_AGENT_TCP_PORT
+	int "TCP port to listen on"
+	range 1 65535
+	default 4243
+
+config ZRI_AGENT_BEAT_INTERVAL_MS
+	int "Milliseconds between beats"
+	range 1 3600000
+	default 1000
+
+config ZRI_AGENT_STACK_SIZE
+	int "Stack size of the agent thread"
+	default 2048
+
+endif # ZRI_AGENT
