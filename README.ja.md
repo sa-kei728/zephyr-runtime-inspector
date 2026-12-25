@@ -48,7 +48,7 @@ python3 -m zri boot 127.0.0.1 --elf ~/zri-demo/zephyr/zephyr.exe --save ~/new.js
 python3 -m zri compare ~/old.json ~/new.json
 ```
 
-遅くなった量の大きい順に表示されます。増加が10%と1 msの両方を超えた時間があれば、`compare`は終了コード3で終わるので、CIを失敗させられます。許容範囲は`--limit-percent`と`--limit-ms`で変えられます。
+遅くなった量の大きい順に表示されます。増加が10%と1 msの両方を超えた時間があれば、`compare`は終了コード3で終わるので、CIを失敗させられます。許容範囲は`--limit-percent`と`--limit-ms`で変えられます。前のFWでは`zri_app_ready()`が呼ばれ、新しいFWでは保存した時点でまだ呼ばれていない場合も、終了コードは3です。`boot --save`は、アプリが利用可能になってから実行してください。
 
 `python3 -m zri watch 127.0.0.1`を実行すると、1秒ごとにメッセージが表示され、接続を確認できます。
 

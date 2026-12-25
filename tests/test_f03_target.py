@@ -1,4 +1,4 @@
-"""F03-2 and F03-3 with real firmware: boot_app on native_sim, with one step slower than before."""
+"""F03-2, F03-3, and F03-7 with real firmware: boot_app on native_sim, slower or never ready."""
 
 import json
 import tempfile
@@ -25,7 +25,12 @@ class CompareTest(unittest.TestCase):
                 build, "native_sim", APP, Path(tmp.name, "slower"), *options,
                 "-DEXTRA_CFLAGS=-DSTEP_PRE_KERNEL_1_MS=5",
             )  # fmt: skip
+            never_ready = pool.submit(
+                build, "native_sim", APP, Path(tmp.name, "never_ready"), *options,
+                "-DEXTRA_CFLAGS=-DNEVER_READY",
+            )  # fmt: skip
             cls.before, cls.slower = before.result(), slower.result()
+            cls.never_ready = never_ready.result()
 
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -64,6 +69,14 @@ class CompareTest(unittest.TestCase):
         code, out, err = run_compare(first, second, "--limit-percent", "0", "--limit-ms", "0")
         self.assertEqual((code, err), (0, ""))
         self.assertEqual([change.name for change in shown_changes(out)], ["main()", "ready"])
+
+    def test_f03_7_no_longer_ready(self):
+        before = self.save(self.before, "before.json")
+        never_ready = self.save(self.never_ready, "never_ready.json")
+        code, out, err = run_compare(before, never_ready)
+        self.assertEqual((code, err), (3, ""))
+        self.assertIn("NOT READY", out.splitlines()[-1])
+        self.assertEqual(run_compare(never_ready, before)[0], 0)
 
     def test_file_has_the_zephyr_version(self):
         saved = json.loads(self.save(self.before, "result.json").read_text(encoding="utf-8"))
