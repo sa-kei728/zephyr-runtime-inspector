@@ -6,7 +6,7 @@ Everything received from the network is checked here.
 import json
 from dataclasses import dataclass
 
-PROTO = 2
+PROTO = 3
 MAX_LINE = 4096
 
 INIT_LEVELS = ("EARLY", "PRE_KERNEL_1", "PRE_KERNEL_2", "POST_KERNEL", "APPLICATION", "SMP")
@@ -27,6 +27,7 @@ class UnsupportedProtocol(ProtocolError):
 class Hello:
     fw: str
     board: str
+    zephyr: str
 
 
 @dataclass(frozen=True)
@@ -68,7 +69,11 @@ def parse_hello(line: bytes) -> Hello:
     proto = _field(message, "proto", int)
     if proto != PROTO:
         raise UnsupportedProtocol(f"the Target uses protocol {proto}, but this Host supports only {PROTO}")
-    return Hello(fw=_field(message, "fw", str), board=_field(message, "board", str))
+    return Hello(
+        fw=_field(message, "fw", str),
+        board=_field(message, "board", str),
+        zephyr=_field(message, "zephyr", str),
+    )
 
 
 def parse_beat(line: bytes) -> Beat:

@@ -5,14 +5,16 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/printk.h>
+#include <zephyr/version.h>
 
 #include "boot.h"
 #include "transport.h"
 
 LOG_MODULE_REGISTER(zri_agent);
 
-static const char hello[] = "{\"type\": \"hello\", \"proto\": 2, \"fw\": \"" APP_VERSION_STRING
-			    "\", \"board\": \"" CONFIG_BOARD "\"}\n";
+static const char hello[] = "{\"type\": \"hello\", \"proto\": 3, \"fw\": \"" APP_VERSION_STRING
+			    "\", \"board\": \"" CONFIG_BOARD
+			    "\", \"zephyr\": \"" KERNEL_VERSION_STRING "\"}\n";
 
 static void serve_peer(void)
 {
