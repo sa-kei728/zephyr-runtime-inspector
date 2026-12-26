@@ -1,17 +1,23 @@
 """Answers the requests of the web page with what the backend knows. The answers are ready to become JSON."""
 
+import contextlib
 import json
+from collections.abc import Mapping
+from datetime import datetime, timezone
 from fractions import Fraction
 from http import HTTPStatus
 
 from .backend import Backend, CannotRecord, Reports, Snapshot
 from .compare import Limits, compare, limit, warnings
+from .history import HistoryError, Name, reading
 from .measurement import Measurement
 from .metrics import NEEDS, Group, Load, compare_looks
 from .result_file import ResultFileError, from_json, to_json
 from .threads import compare_samples
 
 LONGEST_TRACE_MS = 600_000
+MOST_POINTS = 5000
+SQLITE_INT = range(2**63)
 TRACE_OPTION = "CONFIG_ZRI_TRACE=y"
 
 
@@ -167,6 +173,99 @@ def compare_results(backend: Backend, request: object) -> dict:
             {"name": after.name, "old": before.result, "new": after.result} for before, after in comparison.results
         ],
     }
+
+
+def history(backend: Backend, query: Mapping[str, str]) -> dict:
+    kept = _history(backend)
+    with _read_history(kept) as reader:
+        runs = reader.runs()
+    return {
+        "file": str(kept.file),
+        "size_bytes": kept.size,
+        "limit_bytes": kept.limit,
+        "error": kept.error,
+        "runs": [_run(kept, run) for run in runs],
+    }
+
+
+def history_run(backend: Backend, query: Mapping[str, str]) -> dict:
+    kept = _history(backend)
+    with _read_history(kept) as reader:
+        details = reader.details(_whole_number(query, "run"))
+    if details is None:
+        raise ApiError(HTTPStatus.NOT_FOUND, "there is no such run. It may have been deleted for newer ones")
+    return {
+        **_run(kept, details.run),
+        "interval_ms": details.interval_ms,
+        "gaps": [
+            {"start": _iso(gap.start_ms), "end": _iso(gap.end_ms), "reason": gap.reason} for gap in details.gaps
+        ],
+        "values": [name._asdict() for name in details.names],
+    }
+
+
+def history_points(backend: Backend, query: Mapping[str, str]) -> dict:
+    kept = _history(backend)
+    try:
+        name = Name(*(query[field] for field in Name._fields))
+    except KeyError as error:
+        raise ApiError(HTTPStatus.BAD_REQUEST, f"{error.args[0]} is missing") from error
+    show = query.get("show", "value")
+    if show not in ("value", "change"):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "show must be value or change")
+    start, end = _whole_number(query, "from_ms"), _whole_number(query, "to_ms")
+    most = _whole_number(query, "points", 500)
+    if start > end or most not in range(1, MOST_POINTS + 1):
+        raise ApiError(HTTPStatus.BAD_REQUEST, f"from_ms must be before to_ms, and points from 1 to {MOST_POINTS}")
+    with _read_history(kept) as reader:
+        points = reader.points(_whole_number(query, "run"), name, show == "change", start, end, most)
+    return {
+        "points": [
+            {"time_ms": p.time_ms, "low": p.low, "high": p.high, "starts_segment": p.starts_segment} for p in points
+        ]
+    }
+
+
+def _history(backend):
+    if backend.history is None:
+        raise ApiError(HTTPStatus.NOT_FOUND, "zri serve runs with --no-history")
+    return backend.history
+
+
+@contextlib.contextmanager
+def _read_history(kept):
+    try:
+        with reading(kept.file) as reader:
+            yield reader
+    except HistoryError as error:
+        raise ApiError(HTTPStatus.INTERNAL_SERVER_ERROR, str(error)) from error
+
+
+def _run(kept, run):
+    return {
+        "run": run.id,
+        "address": run.address,
+        "fw": run.fw,
+        "board": run.board,
+        "zephyr": run.zephyr,
+        "start": _iso(run.start_ms),
+        "end": _iso(run.end_ms),
+        "goes_on": run.id == kept.run,
+    }
+
+
+def _iso(ms):
+    return datetime.fromtimestamp(ms / 1000, timezone.utc).isoformat()
+
+
+def _whole_number(query, key, default=None):
+    text = query.get(key, default)
+    try:
+        if (value := int(text)) in SQLITE_INT:
+            return value
+    except (TypeError, ValueError):
+        pass
+    raise ApiError(HTTPStatus.BAD_REQUEST, f"{key} must be a whole number")
 
 
 def _state(snapshot):

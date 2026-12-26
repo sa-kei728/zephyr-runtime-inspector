@@ -6,6 +6,7 @@ import sys
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qsl
 
 from . import api
 from .api import ApiError
@@ -21,6 +22,12 @@ GET = {
     "/api/threads": api.threads,
     "/api/metrics": api.metrics,
     "/api/trace": api.trace,
+}
+# These have parameters.
+HISTORY = {
+    "/api/history": api.history,
+    "/api/history/run": api.history_run,
+    "/api/history/points": api.history_points,
 }
 POST = {
     "/api/compare": api.compare_results,
@@ -118,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(HTTPStatus.FORBIDDEN, "the request comes from another web site")
 
     def _get(self):
-        path = self.path.partition("?")[0]
+        path, _, query = self.path.partition("?")
         if path in self.server.pages:
             return HTTPStatus.OK, *self.server.pages[path]
         if path == "/":
@@ -128,6 +135,9 @@ class Handler(BaseHTTPRequestHandler):
             )
         if path == TRACE_FILE:
             return HTTPStatus.OK, "application/json", api.trace_file(self.server.backend)
+        if path in HISTORY:
+            parameters = dict(parse_qsl(query, keep_blank_values=True))
+            return HTTPStatus.OK, "application/json", _json(HISTORY[path](self.server.backend, parameters))
         return HTTPStatus.OK, "application/json", _json(self._find(GET, path)(self.server.backend))
 
     def _post(self):
