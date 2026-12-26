@@ -104,12 +104,12 @@ class CheckDocsTest(unittest.TestCase):
 
     def finish(self, conditions, test):
         done = FEATURE.replace("未着手", "完了").replace("なし", "`tests/test_a.py`")
-        self.write("docs/features/F01-a.md", f"{done}\n| 番号 | 条件 |\n|---|---|\n{conditions}")
+        self.write("docs/features/F01-a.md", f"{done}\n| 番号 | 条件 | 要求 |\n|---|---|---|\n{conditions}")
         self.write("docs/STATUS.md", STATUS.replace("未着手", "完了"))
         self.write("tests/test_a.py", test)
 
     def test_done_with_a_test_passes(self):
-        self.finish("| F01-1 | a |\n| F01-2 | b |\n", '"""F01-1"""\ndef test_f01_2_b(): pass')
+        self.finish("| F01-1 | a | REQ-001 |\n| F01-2 | b | REQ-001 |\n", '"""F01-1"""\ndef test_f01_2_b(): pass')
         self.assertEqual(check(self.root), [])
         (self.root / "tests/test_a.py").unlink()
         self.assert_problem("tests/test_a.py does not exist")
@@ -119,7 +119,7 @@ class CheckDocsTest(unittest.TestCase):
         self.assert_problem("完了 needs at least one acceptance condition")
 
     def test_condition_that_no_test_names(self):
-        self.finish("| F01-1 | a |\n", "def test_f01_10_a(): pass")
+        self.finish("| F01-1 | a | REQ-001 |\n", "def test_f01_10_a(): pass")
         self.assertEqual(
             check(self.root),
             [
@@ -129,11 +129,25 @@ class CheckDocsTest(unittest.TestCase):
         )
 
     def test_condition_of_an_unfinished_feature_needs_no_test(self):
-        self.write("docs/features/F01-a.md", FEATURE + "\n| 番号 | 条件 |\n|---|---|\n| F01-1 | a |\n")
+        self.write("docs/features/F01-a.md", FEATURE + "\n| 番号 | 条件 | 要求 |\n|---|---|---|\n| F01-1 | a | REQ-001 |\n")
         self.assertEqual(check(self.root), [])
 
+    def test_requirement_without_a_condition(self):
+        self.write("docs/requirements.md", REQUIREMENTS.replace("手引き", "F01"))
+        self.finish("| F01-1 | a | REQ-001 |\n", "# F01-1")
+        self.write("docs/features/F01-a.md", (self.root / "docs/features/F01-a.md").read_text(encoding="utf-8")
+                   .replace("対応する要求 | REQ-001", "対応する要求 | REQ-001, REQ-002"))  # fmt: skip
+        self.assertEqual(check(self.root), ["F01: no acceptance condition is for REQ-002"])
+
+    def test_condition_without_the_right_requirement(self):
+        self.finish("| F01-1 | a | REQ-001 |\n| F01-2 | b | - |\n| F01-3 | c | REQ-002 |\n", "# F01-1, F01-2, F01-3")
+        self.assertEqual(
+            check(self.root),
+            ["F01: F01-2 names no requirement", "F01: F01-3 names REQ-002, which is missing from 対応する要求"],
+        )
+
     def test_wrong_condition_numbers(self):
-        self.finish("| F01-1 | a |\n| F01-1 | b |\n| F02-1 | c |\n", "# F01-1, F02-1")
+        self.finish("| F01-1 | a | REQ-001 |\n| F01-1 | b | REQ-001 |\n| F02-1 | c | REQ-001 |\n", "# F01-1, F02-1")
         self.assert_problem("F01-1 is defined twice")
         self.assert_problem("F02-1 belongs to another feature")
 

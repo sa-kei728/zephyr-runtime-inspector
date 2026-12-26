@@ -63,7 +63,7 @@ test("F09-1, F09-4: values are updated without a click", async ({ page, backend 
   await expect(row(page, "<b>odd</b>")).toContainText("not measured");
 });
 
-test("any value can be followed", async ({ page, backend }) => {
+test("F09-7: any value can be followed", async ({ page, backend }) => {
   await page.goto(`${backend.url}#/metrics`);
   await expect(row(page, "demo_heap")).toContainText("200 B");
   await expect(page.getByRole("region", { name: "Network" })).toContainText("CONFIG_NET_STATISTICS=y");
@@ -118,7 +118,7 @@ test("F09-6: a trace is recorded and saved", async ({ page, backend }) => {
   await expect(page.getByRole("button", { name: "Start" })).toBeEnabled();
 });
 
-test("an old run can be looked at", async ({ page, backend }) => {
+test("F10-6: an old run can be looked at", async ({ page, backend }) => {
   await page.goto(`${backend.url}#/history`);
   const runs = page.getByRole("region", { name: "Runs" });
   await expect(runs.getByRole("row")).toHaveCount(3); // with the heading
