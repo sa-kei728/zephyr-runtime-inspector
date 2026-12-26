@@ -4,7 +4,7 @@
 
 > Boot-time breakdown, firmware-to-firmware performance comparison, and network-based runtime monitoring for Zephyr RTOS, plus a beginner-friendly guide to existing Zephyr tracing and profiling tools. Unofficial, work in progress.
 
-**Status:** early development. Boot-time breakdown, firmware comparison, and scheduling analysis work on `native_sim` over TCP, and thread monitoring works in QEMU. The metrics that Zephyr itself collects can be shown on both. A web dashboard shows the metrics and the threads. The project has not run on real hardware yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
+**Status:** early development. Boot-time breakdown, firmware comparison, and scheduling analysis work on `native_sim` over TCP, and thread monitoring works in QEMU. The metrics that Zephyr itself collects can be shown on both. A web dashboard shows all of this in a browser. The project has not run on real hardware yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
 
 ## What it will do
 
@@ -15,7 +15,8 @@
 | Thread monitoring over TCP/IP | How much CPU and stack does each thread use, on a device without a debug probe? |
 | Scheduling analysis | Why does my periodic thread run late? |
 | Zephyr's own metrics | How do memory, CPU load, network statistics, and my own counters change? |
-| Web dashboard (in progress) | Can I see all of this in a browser, and look back at it later? |
+| Web dashboard | Can I see all of this in a browser? |
+| History (planned) | How did the metrics change before I looked? |
 
 Development starts on Zephyr's `native_sim` and QEMU, and moves to real hardware later. Timings measured on simulators do not represent the performance of real hardware.
 
@@ -86,13 +87,13 @@ python3 -m zri intervals ~/trace main --zephyr ~/zephyrproject/zephyr
 
 In your own firmware, set `CONFIG_TRACING=y`, `CONFIG_TRACING_CTF=y`, `CONFIG_TRACING_SYNC=y`, and `CONFIG_ZRI_TRACE=y`. `--zephyr` must point to the Zephyr version that the firmware was built with. The recording stays in RAM until it ends, so its length depends on `CONFIG_ZRI_TRACE_BUFFER_SIZE`. If the buffer fills up too early, leave out events that you do not need, for example with `CONFIG_TRACING_SYSCALL=n`: every character that is logged to a UART makes two of them. Each thread needs more stack while recording, up to 172 bytes more in QEMU. Check with `threads` that yours have room.
 
-To watch the target in a browser, use `serve`. For now, you have to build the page once, which needs Node.js 22 or later. See [web/README.md](web/README.md).
+To watch the target in a browser, use `serve`. The archives under [Releases](https://github.com/sa-kei728/zephyr-runtime-inspector/releases) contain the page and need only Python. There is no release yet. Until then, and in a clone of this repository, build the page once with Node.js 22 or later, as [web/README.md](web/README.md) says.
 
 ```sh
 python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
 ```
 
-Open the address that it prints, `http://127.0.0.1:8243/`. The page is updated every second. It shows the CPU load, the memory, the statistics, and the threads, and how each value changed in the last ten minutes. The history is only in the open page, and is gone when you reload it. `serve` keeps one connection to the target, however many pages are open, and connects again when the target restarts.
+Open the address that it prints, `http://127.0.0.1:8243/`. The page is updated every second. It shows the CPU load, the memory, the statistics, and the threads, and how each value changed in the last ten minutes. You can also save a boot, compare it with that of the running firmware, and record a trace. The history is only in the open page, and is gone when you reload it. `serve` keeps one connection to the target, however many pages are open, and connects again when the target restarts.
 
 Your own programs can get the same data in JSON, also without the page:
 

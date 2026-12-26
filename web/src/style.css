@@ -92,6 +92,10 @@ small {
   background: var(--surface);
 }
 
+.stale-note.expected {
+  border-color: var(--axis);
+}
+
 .stale {
   opacity: 0.55;
 }
@@ -302,4 +306,56 @@ svg {
 
 .meter.high .fill {
   fill: var(--warning);
+}
+
+h3 {
+  margin: 16px 0 4px;
+  font-size: 14px;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+dt {
+  color: var(--text-secondary);
+}
+
+dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+form,
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+input[type="number"] {
+  width: 90px;
+}
+
+input[type="number"],
+form button,
+.controls button {
+  padding: 4px 12px;
+  font: inherit;
+  color: inherit;
+  background: var(--page);
+  border: 1px solid var(--axis);
+  border-radius: 6px;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.card a {
+  color: inherit;
 }

@@ -7,6 +7,7 @@ Ends when its input ends, so that nothing stays behind when a test is aborted.
 import contextlib
 import json
 import math
+import select
 import socket
 import sys
 import tempfile
@@ -16,10 +17,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
 
+from fake_zephyr import make_tree  # noqa: E402
 from host_cli import start_zri  # noqa: E402
-from test_f02_host import FUNC, HELLO, boot_messages, elf, line  # noqa: E402
+from test_f02_host import FUNC, boot_messages, elf, line  # noqa: E402
 from test_f04_host import sample, thread  # noqa: E402
 from test_f07_host import OBJECT, heap, look, metric  # noqa: E402
+from test_f08_host import HELLO_WITH_TRACE, TRACE, TRACE_MESSAGE  # noqa: E402
 
 INTERVAL_S = 0.5
 CYCLES_PER_LOOK = 1_000_000
@@ -76,9 +79,13 @@ class Target:
         messages = looks()
         while not stopped.is_set():
             with contextlib.suppress(OSError), server.accept()[0] as client:
-                client.sendall(boot_messages(hello=HELLO.replace(b"qemu_cortex_m3", b"qemu_x86")))
+                client.sendall(boot_messages(hello=HELLO_WITH_TRACE.replace(b"qemu_cortex_m3", b"qemu_x86")))
                 while not stopped.wait(INTERVAL_S):
                     client.sendall(next(messages))
+                    if select.select([client], [], [], 0)[0]:
+                        _, ms = client.recv(100).split()
+                        stopped.wait(int(ms) / 1000)
+                        client.sendall(line(TRACE_MESSAGE) + TRACE)
 
 
 def main():
@@ -87,7 +94,10 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder, "zephyr.elf")
         path.write_bytes(elf(("spi_init", 8961, FUNC, 1), ("demo_heap", 0x1000, OBJECT, 1)))
-        backend = start_zri("serve", "127.0.0.1", "--port", str(target.port), "--http-port", "0", "--elf", path)
+        backend = start_zri(
+            "serve", "127.0.0.1", "--port", str(target.port), "--http-port", "0",
+            "--elf", path, "--zephyr", make_tree(Path(folder, "zephyr")),
+        )  # fmt: skip
         try:
             greeting = backend.stdout.readline()
             print(json.dumps({"port": int(greeting.split(":")[2].split("/")[0])}), flush=True)

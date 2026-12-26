@@ -379,7 +379,7 @@ export function ThreadsScreen({ dashboard }: { dashboard: Dashboard }) {
   );
 }
 
-function Missing({ title, reason }: { title: string; reason: string | null }) {
+export function Missing({ title, reason }: { title: string; reason: string | null }) {
   return (
     <section className="card" aria-label={title}>
       <h2>{title}</h2>

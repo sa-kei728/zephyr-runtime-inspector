@@ -1,0 +1,31 @@
+# A tag such as v1.2.3 tests everything, and then prepares a release as a draft. A person publishes it.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  draft:
+    name: Draft of the release
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # The archive that the browser tests have used.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: zri
+      - run: >-
+          gh release create "$GITHUB_REF_NAME" "zri-$GITHUB_REF_NAME.zip"
+          --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --verify-tag --generate-notes --draft
+        env:
+          GH_TOKEN: ${{ github.token }}

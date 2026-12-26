@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { isSimulator, Page } from "./App.tsx";
+import { Page } from "./App.tsx";
 import type { Target } from "./api.ts";
 import { hearNothing, receive, START, type Dashboard } from "./dashboard.ts";
+import { isSimulator } from "./simulator.ts";
 import { answers, at, NOON, TARGET, THREADS } from "./samples.ts";
 
 beforeEach(() => {

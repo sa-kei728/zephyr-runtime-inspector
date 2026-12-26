@@ -2,6 +2,7 @@
 
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { expect, test as base, type Page } from "@playwright/test";
@@ -74,6 +75,47 @@ test("any value can be followed", async ({ page, backend }) => {
   await expect(trend.getByRole("status")).toContainText(/\d+ \d\d:\d\d:\d\d/);
   await trend.getByText("Show as a table").first().click();
   await expect(trend.getByRole("row")).not.toHaveCount(0);
+});
+
+test("a boot is saved and compared with that of the running firmware", async ({ page, backend }) => {
+  await page.goto(`${backend.url}#/boot`);
+  await expect(row(page, "spi_init (spi@40008000)")).toContainText("5.000 msspi_init (spi@40008000)Failed (-5)");
+  const saving = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save this result" }).click();
+  const saved = await saving;
+  expect(saved.suggestedFilename()).toMatch(/^boot-0\.1\.0-.*\.json$/);
+
+  // A firmware from before, in which this step was faster.
+  const old = JSON.parse(await readFile(await saved.path(), "utf8"));
+  old.steps[3].end = old.steps[3].start + 12_000; // 1 ms
+  const file = { name: "old.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(old)) };
+  await page.getByLabel("Old result").setInputFiles(file);
+  await page.getByRole("button", { name: "Compare" }).click();
+  const comparison = page.getByRole("region", { name: "Compare" });
+  await expect(comparison.getByRole("status")).toHaveText("Slower: spi_init (spi@40008000)");
+  await expect(comparison.getByRole("row").nth(1)).toContainText("1.000 ms5.000 ms+4.000 ms (+400%)Slower");
+
+  await comparison.getByLabel(/Allow a time/).fill("500");
+  await page.getByRole("button", { name: "Compare" }).click();
+  await expect(comparison.getByRole("status")).toHaveText("Nothing got slower by more than allowed.");
+});
+
+test("a trace is recorded and saved", async ({ page, backend }) => {
+  await page.goto(`${backend.url}#/trace`);
+  await page.getByLabel(/Record for/).fill("3000");
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page.getByText("Recording a trace")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start" })).toBeDisabled();
+  await expect(page.getByText("Disconnected")).toBeHidden();
+
+  await expect(page.getByText("2 events in 3,000 ms")).toBeVisible();
+  await expect(page.getByText(/7 later events were not recorded/)).toBeVisible();
+  const saving = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Save trace.json" }).click();
+  const saved = await saving;
+  expect(saved.suggestedFilename()).toBe("trace.json");
+  expect(await readFile(await saved.path(), "utf8")).toBe("2 events for Perfetto");
+  await expect(page.getByRole("button", { name: "Start" })).toBeEnabled();
 });
 
 test("a target that stops and starts again", async ({ page, backend }) => {

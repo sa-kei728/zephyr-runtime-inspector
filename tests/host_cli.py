@@ -2,6 +2,7 @@
 
 import http.client
 import json
+import os
 import re
 import socket
 import subprocess
@@ -11,7 +12,8 @@ import unittest
 from pathlib import Path
 from typing import NamedTuple
 
-HOST_DIR = Path(__file__).resolve().parent.parent / "host"
+# ZRI_HOST_DIR names an unpacked release, to test that instead.
+HOST_DIR = Path(os.environ.get("ZRI_HOST_DIR") or Path(__file__).resolve().parent.parent / "host").resolve()
 
 
 def start_zri(*arguments, stdout=subprocess.PIPE):

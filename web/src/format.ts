@@ -26,6 +26,10 @@ export function compact(value: number): string {
   return Math.abs(value) < 10_000 ? number(value) : COMPACT.format(value);
 }
 
+export function ms(value: number | null): string {
+  return value === null ? "not measurable" : `${value.toFixed(3)} ms`;
+}
+
 /** Local time of day. */
 export function clock(time: number | string): string {
   return TIME.format(new Date(time));

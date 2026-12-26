@@ -85,10 +85,84 @@ export interface Answers {
   metrics: Answer<Metrics>;
 }
 
-async function get<Data>(name: string, signal: AbortSignal): Promise<Answer<Data>> {
-  const response = await fetch(`/api/${name}`, { signal });
+export interface Step {
+  level: string;
+  function: string;
+  device: string | null;
+  ms: number | null; // null: not measurable
+  result: number; // 0: success
+}
+
+export interface Origin {
+  time: string;
+  fw: string;
+  board: string;
+  zephyr: string;
+}
+
+export interface Boot extends Origin {
+  lost: number;
+  main_ms: number | null;
+  ready_ms: number | null;
+  counted_from_step: number | null; // starts at 1
+  steps: Step[];
+  result: object | null; // what boot --save writes. null: zri serve has no ELF file
+}
+
+export interface TimeChange {
+  name: string;
+  old_ms: number | null;
+  new_ms: number | null;
+  increase_ms: number | null;
+  slower: boolean;
+}
+
+export interface Comparison {
+  old: Origin;
+  new: Origin;
+  warnings: string[];
+  worse: boolean;
+  no_longer_ready: boolean;
+  reached: TimeChange[];
+  changed: TimeChange[];
+  not_comparable: TimeChange[];
+  same_time: number;
+  added: Step[];
+  removed: Step[];
+  results: { name: string; old: number; new: number }[];
+}
+
+export interface Trace {
+  state: "none" | "requested" | "recording" | "converting" | "ready" | "failed";
+  cannot_start: string | null; // why no trace can be recorded now
+  ms?: number;
+  events?: number;
+  lost?: number;
+  error?: string | null;
+}
+
+export const TRACE_FILE = "/api/trace/file";
+
+async function request<Data>(name: string, options: RequestInit): Promise<Answer<Data>> {
+  const response = await fetch(`/api/${name}`, options);
   const answer = await response.json();
   return response.ok ? { data: answer, missing: null } : { data: null, missing: answer.error };
+}
+
+export function get<Data>(name: string, signal: AbortSignal): Promise<Answer<Data>> {
+  return request(name, { signal });
+}
+
+export async function post<Data>(name: string, body: object): Promise<Answer<Data>> {
+  try {
+    return await request(name, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { data: null, missing: "zri serve does not answer" };
+  }
 }
 
 /** Ask for everything that the page follows. Throws when zri serve does not answer. */
