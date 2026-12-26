@@ -359,9 +359,13 @@ class FileTest(unittest.TestCase):
         self.assertLess(self.file.stat().st_size, 1.05 * 10**6)
 
     def test_file_from_a_later_version(self):
-        self.open()._db.execute("PRAGMA user_version = 99")
+        history = self.open()
+        history._db.execute("PRAGMA user_version = 99")
+        history._db.close()
         with self.assertRaisesRegex(HistoryError, "another version"):
             self.open()
+        # Nobody has it open any more: SQLite deletes this file at the last close.
+        self.assertFalse(self.file.with_name(f"{self.file.name}-wal").exists())
 
     def test_default_file(self):
         self.assertTrue(default_file().is_absolute())

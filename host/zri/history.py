@@ -138,7 +138,11 @@ class History:
         try:
             self.file.parent.mkdir(parents=True, exist_ok=True)
             self._db = sqlite3.connect(self.file, BUSY_S, isolation_level=None, check_same_thread=False)
-            self._open()
+            try:
+                self._open()
+            except BaseException:
+                self._db.close()
+                raise
         except (OSError, sqlite3.Error) as error:
             raise HistoryError(f"cannot keep the history in {self.file}: {error}") from error
 
