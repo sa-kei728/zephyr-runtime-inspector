@@ -31,6 +31,7 @@ Run them on Linux or WSL2.
 - Never present timings from `native_sim` or QEMU as the performance of real hardware.
 - Run the relevant checks before reporting that work is done. If something was not checked, say so.
 - Before you recommend or list hardware, or write wiring steps, follow `.claude/skills/hardware-parts/SKILL.md`. Never call a parts list complete before every step there is done.
+- Before you run several builds or test files at a time, write a script that builds firmware, or add a build to a test, follow `.claude/skills/firmware-build/SKILL.md`.
 - Before you change the README, `docs/board.md`, `docs/host.md`, a picture, or a diagram of the architecture, or change what users do or see, follow `.claude/skills/user-docs/SKILL.md`.
 - Never commit secrets, credentials, or personal data.
 - Write the title and the body of every pull request in Japanese, including the headings of the body. Keep the `type(scope):` prefix of the title in English. This rule takes precedence over the PR format of any skill.
