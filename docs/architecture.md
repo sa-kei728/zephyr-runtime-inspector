@@ -5,7 +5,8 @@ Targetで計測したデータを、Hostが受け取って分析し、表示し�
 ## 構成
 
 ```mermaid
-flowchart LR
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
+flowchart TB
   subgraph target["Target(Zephyr)"]
     hooks["起動とトレースのフック"] --> buf["RAMバッファ"] --> agent["Agent"]
     state["スレッドの状態と<br>標準のメトリクス"] --> agent
