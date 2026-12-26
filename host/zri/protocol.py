@@ -189,7 +189,7 @@ def _hello(message):
 
 
 def _beat(message):
-    return Beat(seq=field(message, "seq", int), uptime_ms=field(message, "uptime_ms", int))
+    return Beat(seq=field(message, "seq", int), uptime_ms=number(message, "uptime_ms", UINT64))
 
 
 def _boot(message):

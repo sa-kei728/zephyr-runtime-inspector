@@ -1,9 +1,12 @@
 """Runs the real Host command for the tests, and stands in for its Target."""
 
+import http.client
+import json
 import re
 import socket
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 from typing import NamedTuple
@@ -42,6 +45,52 @@ def run_host(port, command, *options):
 
 def run_compare(old, new, *options):
     return finish(start_zri("compare", old, new, *options))
+
+
+class Backend:
+    """The serve command, and a client of its API."""
+
+    def __init__(self, test, target_port, *options):
+        arguments = ("serve", "127.0.0.1", "--port", str(target_port), "--http-port", "0", *options)
+        self.process = start_zri(*arguments)
+        test.addCleanup(self.process.communicate)
+        test.addCleanup(self.process.kill)
+        greeting = self.process.stdout.readline()
+        if not (found := re.fullmatch(r"serving http://127\.0\.0\.1:(\d+)/ until Ctrl\+C\n", greeting)):
+            self.process.kill()
+            raise AssertionError(f"{greeting}{self.process.stderr.read()}")
+        self.port = int(found[1])
+
+    def request(self, method, path, body=None, **headers):
+        """Return the status, the headers, and the body of the answer."""
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            connection.request(method, path, body, headers)
+            answer = connection.getresponse()
+            return answer.status, answer.headers, answer.read()
+        finally:
+            connection.close()
+
+    def get(self, name):
+        """Return the status and the JSON of the answer."""
+        status, _, body = self.request("GET", f"/api/{name}")
+        return status, json.loads(body)
+
+    def post(self, name, request):
+        headers = {"Content-Type": "application/json"}
+        status, _, body = self.request("POST", f"/api/{name}", json.dumps(request), **headers)
+        return status, json.loads(body)
+
+    def wait_for(self, name, is_expected, timeout=10):
+        """Ask until the answer is as expected, and return its JSON."""
+        deadline = time.monotonic() + timeout
+        while True:
+            status, answer = self.get(name)
+            if status == 200 and is_expected(answer):
+                return answer
+            if time.monotonic() > deadline:
+                raise AssertionError(f"{name} stays {status} {answer}")
+            time.sleep(0.05)
 
 
 class Step(NamedTuple):

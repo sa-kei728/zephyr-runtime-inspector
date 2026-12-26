@@ -7,21 +7,23 @@ import math
 import os
 import shutil
 import signal
-import socket
-import struct
 import sys
+import threading
 from datetime import datetime, timezone
-from fractions import Fraction
 from pathlib import Path
 
+from .api import LONGEST_TRACE_MS
+from .backend import Backend, read_names
 from .boot import report
-from .compare import Limits, compare, render, warnings
+from .compare import Limits, compare, limit, render, warnings
+from .connection import open_target, request_trace
 from .elf import ElfError, function_names, variable_names
 from .intervals import ThreadChoiceError, analyze, render as render_intervals
 from .measurement import from_messages
-from .metrics import metric_tables
-from .protocol import Beat, Boot, Metrics, ProtocolError, Threads, Trace, read_messages
+from .metrics import compare_looks, render as render_metrics
+from .protocol import Beat, Boot, Metrics, ProtocolError, Threads, Trace
 from .result_file import ResultFileError, from_json, to_json
+from .server import Server
 from .threads import compare_samples, thread_table
 from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError
 
@@ -37,24 +39,9 @@ LIMIT_HELP = f"exit with {WORSE} when a time grew by more than both limits (defa
 @contextlib.contextmanager
 def connect(args):
     """Show what the Target is. Give its hello, the messages that follow, and the connection."""
-    try:
-        connection = socket.create_connection((args.host, args.port), args.timeout)
-    except TimeoutError as error:
-        raise TimeoutError(f"no connection to the Target within {args.timeout:g} s") from error
-    with connection, connection.makefile("rb") as stream:
-        # Leave with a reset (linger for 0 seconds). When the Target is still sending at a normal close,
-        # the TCP of Zephyr v4.5.1 keeps the connection for about 20 seconds, and it has only a few.
-        connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
-        messages = read_messages(stream)
-        try:
-            hello, _ = next(messages)
-            print(f"firmware {hello.fw} on {hello.board}", flush=True)
-            yield hello, messages, connection
-        except TimeoutError as error:
-            raise TimeoutError(
-                f"the Target has sent nothing for {connection.gettimeout():g} s. It may have stopped, lost its "
-                "connection, or be busy with another Host. If its beats are further apart, raise --timeout."
-            ) from error
+    with open_target(args.host, args.port, args.timeout) as (hello, messages, connection):
+        print(f"firmware {hello.fw} on {hello.board}", flush=True)
+        yield hello, messages, connection
 
 
 def take(count, items):
@@ -116,7 +103,7 @@ def metrics(args):
     names = variable_names(args.elf.read_bytes()) if args.elf else {}
 
     def table(before, after):
-        return metric_tables(before, after, names)
+        return render_metrics(compare_looks(before, after, names))
 
     show_looks(args, Metrics, "the firmware does not report metrics. Build it with CONFIG_ZRI_METRICS=y.", table)
 
@@ -163,8 +150,7 @@ def trace(args):
             sys.exit("error: the firmware cannot record a trace. Build it with CONFIG_ZRI_TRACE=y.")
         zephyr.check_version(hello.zephyr)
         print(f"recording for {args.ms} ms", flush=True)
-        connection.sendall(f"trace {args.ms}\n".encode())
-        connection.settimeout(args.ms / 1000 + args.timeout)  # the Target is silent while it records
+        request_trace(connection, args.ms, args.timeout)
         recorded, data = next(message for message in messages if isinstance(message[0], Trace))
     zephyr.save(args.save, data, recorded.address)
     try:
@@ -204,17 +190,35 @@ def compare_results(args):
     return WORSE if comparison.is_worse else 0
 
 
-def limit(text):
-    # For up to 15 digits, repr() gives the number that the user typed. The float itself only comes close.
-    value = Fraction(repr(float(text)))
-    if value < 0:
+def tcp_port(text):
+    port = int(text)
+    if port not in range(2**16):
         raise ValueError
-    return value
+    return port
+
+
+def serve(args):
+    if args.elf:
+        read_names(args.elf)  # to find a wrong file at once
+    has_zephyr = args.zephyr or os.environ.get("ZEPHYR_BASE")
+    backend = Backend(args.host, args.port, args.timeout, args.elf, zephyr_tree(args) if has_zephyr else None)
+    with Server(args.http_port, backend) as server:
+        print(f"serving http://{server.server_name}:{server.server_port}/ until Ctrl+C", flush=True)
+
+        def stay_connected():
+            try:
+                backend.run()
+            finally:  # only after a bug, because it never returns. Do not go on with data that gets old
+                server.shutdown()
+
+        threading.Thread(target=stay_connected, daemon=True).start()
+        server.serve_forever()
+        return 1
 
 
 def recording_time(text):
     ms = int(text)
-    if ms not in range(1, 600_001):
+    if ms not in range(1, LONGEST_TRACE_MS + 1):
         raise ValueError
     return ms
 
@@ -229,7 +233,7 @@ def seconds(text):
 def main():
     target = argparse.ArgumentParser(add_help=False)
     target.add_argument("host", help="address of the Target")
-    target.add_argument("--port", type=int, default=4243, help="default: %(default)s")
+    target.add_argument("--port", type=tcp_port, default=4243, help="default: %(default)s")
     target.add_argument(
         "--timeout", type=seconds, default=10.0, metavar="S",
         help="give up when the Target is silent for S seconds (default: %(default)g)",
@@ -279,6 +283,15 @@ def main():
         "--ms", type=recording_time, default=1000, metavar="N", help="record for N ms (default: %(default)s)"
     )
     trace_parser.set_defaults(run=trace)
+
+    serve_parser = commands.add_parser(
+        "serve", parents=[target, zephyr], help="stay connected, and give the data to programs on this computer over HTTP"
+    )
+    serve_parser.add_argument("--elf", type=Path, metavar="FILE", help="show names from this firmware file")
+    serve_parser.add_argument(
+        "--http-port", type=tcp_port, default=8243, metavar="N", help="0 takes any free port (default: %(default)s)"
+    )
+    serve_parser.set_defaults(run=serve)
 
     intervals_parser = commands.add_parser(
         "intervals", parents=[zephyr], help="show how regularly a thread runs, and what delayed it"
