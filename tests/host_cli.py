@@ -123,6 +123,67 @@ def shown_threads(output):
     ]  # fmt: skip
 
 
+class Memory(NamedTuple):
+    """A heap or a slab in the output of the metrics command, in bytes."""
+
+    used: int
+    percent: float
+    free: int
+    most_used: int | None  # None: not measurable
+
+
+class Counter(NamedTuple):
+    """A value of STATS or of the network in the output of the metrics command."""
+
+    value: int
+    change: int | None  # None: unknown
+
+
+class MetricsLook(NamedTuple):
+    """The tables of one look, by the name of the row. None: the table is not there."""
+
+    cpu: dict[str, float | None] | None
+    heap: dict[str, Memory] | None
+    slab: dict[str, Memory] | None
+    stats: dict[str, Counter] | None
+    net: dict[str, Counter] | None
+    notes: str
+
+
+METRICS_TITLES = {"CPU LOAD": "cpu", "HEAP BYTES USED": "heap", "SLAB BYTES USED": "slab",
+                  "STATS": "stats", "NETWORK": "net"}  # fmt: skip
+METRICS_TITLE = re.compile(rf"^ *({'|'.join(METRICS_TITLES)})  .*\n", re.MULTILINE)
+CPU_ROW = re.compile(r"^ *(?:-|([\d.]+)%)  (\d+)$", re.MULTILINE)
+MEMORY_ROW = re.compile(r"^ *(\d+) \(([\d.]+)%\)  +(\d+)  +(?:not measurable|(\d+))  (.+)$", re.MULTILINE)
+COUNTER_ROW = re.compile(r"^ *(\d+)  +(?:-|([+-]\d+))  (.+)$", re.MULTILINE)
+
+
+def shown_metrics(output):
+    """Return the looks. Each has the same tables, so that the first title begins a new look."""
+    titles = list(METRICS_TITLE.finditer(output))
+    looks = []
+    for title, following in zip(titles, [*titles[1:], None]):
+        if title[1] == titles[0][1]:
+            looks.append({"notes": ""})
+        body, _, notes = output[title.end() : following and following.start()].partition("\n\n")
+        name = METRICS_TITLES[title[1]]
+        if name == "cpu":
+            rows = {cpu: float(load) if load else None for load, cpu in CPU_ROW.findall(body)}
+        elif name in ("heap", "slab"):
+            rows = {
+                name: Memory(int(used), float(percent), int(free), int(most) if most else None)
+                for used, percent, free, most, name in MEMORY_ROW.findall(body)
+            }
+        else:
+            rows = {
+                name: Counter(int(value), int(change) if change else None)
+                for value, change, name in COUNTER_ROW.findall(body)
+            }
+        looks[-1][name] = rows
+        looks[-1]["notes"] += notes
+    return [MetricsLook(**{**dict.fromkeys(MetricsLook._fields), **look}) for look in looks]
+
+
 class Intervals(NamedTuple):
     """The output of the intervals command, in ms."""
 

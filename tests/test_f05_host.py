@@ -20,7 +20,7 @@ from zri.intervals import ThreadChoiceError, analyze, render  # noqa: E402
 from zri.protocol import Hello, ProtocolError, Trace, parse  # noqa: E402
 from zri.zephyr_tree import Event  # noqa: E402
 
-HELLO = {"type": "hello", "proto": 5, "fw": "0.1.0", "board": "qemu_x86", "zephyr": "4.5.1",
+HELLO = {"type": "hello", "proto": 6, "fw": "0.1.0", "board": "qemu_x86", "zephyr": "4.5.1",
          "trace_buffer": 16384}  # fmt: skip
 TRACE = {"type": "trace", "bytes": 16370, "lost": 538, "address": 20}
 LARGEST_BUFFER = 64 * 1024 * 1024
@@ -484,7 +484,7 @@ class ParseTest(unittest.TestCase):
     def test_messages_from_the_specification(self):
         self.assertEqual(
             parse(
-                b'{"type": "hello", "proto": 5, "fw": "0.1.0", "board": "qemu_x86", "zephyr": "4.5.1", '
+                b'{"type": "hello", "proto": 6, "fw": "0.1.0", "board": "qemu_x86", "zephyr": "4.5.1", '
                 b'"trace_buffer": 16384}\n',
                 "hello",
             ),

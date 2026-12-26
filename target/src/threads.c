@@ -1,12 +1,12 @@
 /* Reports the CPU time and the stack that each thread has used. */
 
-#include <ctype.h>
 #include <inttypes.h>
 #include <string.h>
 
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
 
+#include "json.h"
 #include "threads.h"
 
 #ifdef CONFIG_THREAD_NAME
@@ -34,9 +34,7 @@ static void copy_name(char copy[NAME_SIZE], const char *name)
 	size_t i = 0;
 
 	while (name != NULL && i < NAME_SIZE - 1 && name[i] != '\0') {
-		const bool fits_json = isprint((unsigned char)name[i]) && name[i] != '"' && name[i] != '\\';
-
-		copy[i] = fits_json ? name[i] : '?';
+		copy[i] = zri_json_char(name[i]);
 		i++;
 	}
 	copy[i] = '\0';
