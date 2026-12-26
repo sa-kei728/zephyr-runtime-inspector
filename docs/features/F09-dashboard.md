@@ -85,7 +85,6 @@ F09-5を除き、`web/e2e/dashboard.spec.ts`が、代わりのTargetにつない
 
 ## 未決事項
 
-- リリースノートをGitHub Actionsで作る流れは、次のタグで確かめる。`v0.1.0`は、GitHub Actionsが作った下書きのリリースノートを、手元で作ったものに差し替えて公開した。
 - 受け取った`trace.json`を、Perfettoのサイトで開くこと。
 - FirefoxとSafariでの表示は確かめていない。
 - 値が数百ある大きなFWでの、画面の重さ。
