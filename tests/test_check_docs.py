@@ -98,13 +98,40 @@ class CheckDocsTest(unittest.TestCase):
         self.write("web/src/a.test.ts", "")
         self.assertEqual(check(self.root), [])
 
-    def test_done_with_a_test_passes(self):
+    def finish(self, conditions, test):
         done = FEATURE.replace("未着手", "完了").replace("なし", "`tests/test_a.py`")
-        self.write("docs/features/F01-a.md", done)
+        self.write("docs/features/F01-a.md", f"{done}\n| 番号 | 条件 |\n|---|---|\n{conditions}")
         self.write("docs/STATUS.md", STATUS.replace("未着手", "完了"))
-        self.assert_problem("tests/test_a.py does not exist")
-        self.write("tests/test_a.py", "")
+        self.write("tests/test_a.py", test)
+
+    def test_done_with_a_test_passes(self):
+        self.finish("| F01-1 | a |\n| F01-2 | b |\n", '"""F01-1"""\ndef test_f01_2_b(): pass')
         self.assertEqual(check(self.root), [])
+        (self.root / "tests/test_a.py").unlink()
+        self.assert_problem("tests/test_a.py does not exist")
+
+    def test_done_needs_a_condition(self):
+        self.finish("", "")
+        self.assert_problem("完了 needs at least one acceptance condition")
+
+    def test_condition_that_no_test_names(self):
+        self.finish("| F01-1 | a |\n", "def test_f01_10_a(): pass")
+        self.assertEqual(
+            check(self.root),
+            [
+                "tests/test_a.py: F01-10 is not defined in any specification",
+                "F01: no test of this feature names F01-1",
+            ],
+        )
+
+    def test_condition_of_an_unfinished_feature_needs_no_test(self):
+        self.write("docs/features/F01-a.md", FEATURE + "\n| 番号 | 条件 |\n|---|---|\n| F01-1 | a |\n")
+        self.assertEqual(check(self.root), [])
+
+    def test_wrong_condition_numbers(self):
+        self.finish("| F01-1 | a |\n| F01-1 | b |\n| F02-1 | c |\n", "# F01-1, F02-1")
+        self.assert_problem("F01-1 is defined twice")
+        self.assert_problem("F02-1 belongs to another feature")
 
     def test_status_disagrees(self):
         self.write("docs/STATUS.md", STATUS.replace("未着手", "作業中"))

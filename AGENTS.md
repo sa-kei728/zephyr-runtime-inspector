@@ -23,7 +23,8 @@ Run them on Linux or WSL2.
 
 - Keep each change small and limited to the request.
 - Update the specification, the tests, and the code in the same change.
-- Set a feature to `完了` only when its specification lists the test files and those tests have passed.
+- Before you plan, specify, or build a feature or change a requirement or a specification, and again before you report it as done, follow `.claude/skills/spec-consistency/SKILL.md`. Write the result in the pull request under `仕様の整合`.
+- Set a feature to `完了` only when its specification lists the test files, those tests name every acceptance condition, and they have passed.
 - Never reuse or renumber a `REQ-` ID.
 - Record a decision and its reason in `docs/decisions.md`. Do not delete old decisions.
 - Never present timings from `native_sim` or QEMU as the performance of real hardware.

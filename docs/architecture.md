@@ -1,27 +1,15 @@
 # 全体仕様
 
-実装済みなのは、F01の接続部分、F02の起動時間の分析、F03の保存と比較、F04のスレッド監視、F05のスケジューリング分析、F07の標準のメトリクス、F08のバックエンド、F09のダッシュボード、F10の履歴です。実装しながら更新します。
+Targetで計測したデータを、Hostが受け取って分析し、表示します。用語の意味は[要求仕様](requirements.md#用語)に、機能ごとの進み具合は[現在の状況](STATUS.md)に書きます。実装しながら更新します。
 
 ## 構成
 
 ```mermaid
-flowchart LR
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
+flowchart TB
   subgraph target["Target(Zephyr)"]
-    hooks["計測フック"] --> buf["RAMバッファ"] --> agent["Agent"]
-  end
-  subgraph host["Host(開発PC)"]
-    collector["Collector"] --> store["保存"] --> report["分析・比較・表示"]
-  end
-  agent -- "TCP/IP" --> collector
-```
-
-F08からF10で、次の形に広げました。
-
-```mermaid
-flowchart LR
-  subgraph target["Target(Zephyr)"]
-    standard["Zephyr標準のメトリクス"] --> agent["Agent"]
-    hooks["計測フック"] --> agent
+    hooks["起動とトレースのフック"] --> buf["RAMバッファ"] --> agent["Agent"]
+    state["スレッドの状態と<br>標準のメトリクス"] --> agent
   end
   subgraph host["Host(開発PC)"]
     backend["バックエンド(zri serve)"] --> db[("SQLite")]
@@ -37,11 +25,11 @@ Targetは一度に1つの相手だけを扱います。バックエンドがそ�
 
 | Targetが行うこと | Hostが行うこと |
 |---|---|
-| イベントの収集と時刻の付与 | 受信とデータの解釈 |
-| RAMへの一時保存 | 保存と統計処理 |
-| データの送信 | FW間の比較、警告、表示 |
+| 起動とトレースのイベントの収集、時刻の付与、RAMへの一時保存 | 受信とデータの解釈 |
+| スレッドの状態と標準のメトリクスの読み取り | 割合や1つ前との差の計算、単位の変換 |
+| JSONにして送信。トレースの中身はCTFのまま | 保存、FW間の比較、警告、表示 |
 
-FWへの影響を抑えるため、Targetでは集計や整形をしません。
+FWへの影響を抑えるため、Targetは読んだ値をそのまま送ります。割合や1つ前との差の計算、単位の変換、表の作成はHostで行います。
 
 ## OSI参照モデルで見たソフトウェア構成
 
@@ -53,7 +41,7 @@ HostとTargetの間で、同じ層どうしがやり取りする内容は次の�
 |---|---|---|
 | 第7層 アプリケーション | `hello`、`boot`、`threads`、`metrics`、`trace`、`beat`などのメッセージ(`proto` 6)。Hostからの依頼は`trace 時間`だけ | HTTP/1.1。画面のファイルと`/api/...` |
 | 第6層 プレゼンテーション | JSON(UTF-8、1行に1つ)。トレースの中身はCTFのバイナリ | JSON(UTF-8) |
-| 第5層 セッション | 1つの接続が1つのセッション。最初に`hello`を送り、`beat`が届き続けることで生きていると分かる。同時に1つだけ | なし。要求は1つずつ独立している |
+| 第5層 セッション | 1つの接続が1つのセッション。最初に`hello`を送り、`beat`が届き続けることで生きていると分かる(トレースの記録中は届かない)。同時に1つだけ | なし。要求は1つずつ独立している |
 | 第4層 トランスポート | TCP。Targetのポート4243 | TCP。Hostのポート8243 |
 | 第3層 ネットワーク | IPv4 | IPv4。`127.0.0.1`だけ |
 | 第2層と第1層 | イーサネット、またはシミュレーターの中の通信 | PCの中のループバック |
@@ -181,8 +169,12 @@ flowchart TB
 
 ## 設計の方針
 
-- **Zephyr本体は変更しない。** Zephyrモジュールとして組み込み、公開されたフックとAPIだけを使います。
-- **TargetがTCPサーバーになる。** Hostが機器のアドレスを指定して接続します。
+- **Zephyr本体は変更しない。** Zephyrモジュールとして組み込み、できるだけ公開されたフックとAPIを使います。公開されたものだけでは足りない次のところは、Zephyrの内部に頼っています。対象のZephyrの版を上げるときは、動作を確かめ直します。
+  - 起動の記録は、リンカーの`--wrap`で`main()`と初期化処理のフックを捉える([D-010](decisions.md))
+  - トレースの記録は、Zephyrの内部のヘッダー(`ctf_top.h`、`tracing_backend.h`、`tracing_core.h`)を使う([F05](features/F05-scheduling.md))
+  - STATSの値の大きさは、内部用とされている`s_size`から読む([F07](features/F07-standard-metrics.md))
+  - トレースの解読には、公開APIではない`trace_viewer.py`を使う([D-020](decisions.md))
+- **TargetがTCPサーバーになる。** Hostが機器のアドレスを指定して接続します。Targetが待ち受けるのはIPv4だけです。
 - **Zephyr標準のメトリクスは作り直さない。** 公開APIで読んだ値を、そのまま送ります([D-030](decisions.md))。
 - **収集と通信を分ける。** UARTやRTTに対応するときに、収集側を書き直さずに済むようにします(REQ-002)。
 - **データに形式の版番号を含める。** TargetとHostの版が違うことを検出できるようにします。
@@ -195,19 +187,20 @@ flowchart TB
 
 | 環境 | 用途 | 使えないもの |
 |---|---|---|
-| native_sim | F01、F02、F03、F05、F07、F08、F10の開発と自動テスト | Thread Analyzer(`depends on !ARCH_POSIX`のため)、CPUの負荷(時間が進まないため) |
-| QEMU | F04、F05、F07、F08の開発と自動テスト。F09とF10の動作の確認 | IPv6(QEMUのユーザーモードネットワークの制限) |
-| 実機 | 性能の計測、F06 | - |
+| native_sim | F01、F02、F03、F05、F07、F08、F10と、F06の起動の信号の自動テスト | スレッドの状態(`depends on !ARCH_POSIX`のため)、CPUの負荷(時間が進まないため) |
+| QEMU(`qemu_x86`) | F02、F04、F05、F07、F08と、F06のIPアドレスの自動テスト。F09とF10の画面の目での確認 | なし |
+| QEMU(`qemu_cortex_m3`) | F02とF04の自動テスト | メトリクスとトレースは未確認 |
+| 実機(FRDM-MCXN947) | F06。性能の計測と、各機能の確認 | `POST_KERNEL`より前の処理の時間は計測不可。ソースから読み取ったもので、実機では未確認 |
 
-**native_simとQEMUの計測値は、実機の性能を表しません。** 特にnative_simの時間はシミュレーション上のもので、通常のコードを実行しても進みません。この2つは、ツールが正しく動くかを確かめるために使います。
+**native_simとQEMUの計測値は、実機の性能を表しません。** 特にnative_simの時間はシミュレーション上のもので、通常のコードを実行しても進みません。シミュレーターは、ツールが正しく動くかを確かめるために使います。
 
 対象のZephyrは**v4.5.1**に固定します([D-009](decisions.md))。
 
-## 予定のフォルダ構成
+## フォルダー構成
 
 ```text
 target/    ZephyrモジュールとAgent(C)
-host/      Collector、分析、表示、バックエンド(Python)
+host/      CLI、分析、バックエンド(Python)
 web/       ダッシュボードの画面(TypeScript)。ビルドするとhost/zri/web/にできる
 tests/     自動テスト
 docs/      文書

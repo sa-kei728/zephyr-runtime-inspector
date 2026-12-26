@@ -1,4 +1,7 @@
-"""F08 on the Host side, without Zephyr: the serve command and its API."""
+"""F08 on the Host side, without Zephyr: the serve command and its API.
+
+F08-6: GitHub Actions runs this file and the tests of the CLI on Linux and on Windows.
+"""
 
 import json
 import os
@@ -277,7 +280,7 @@ class ConnectionTest(ServeTest):
                 backend.wait_for("target", lambda target, uptime=uptime: target["uptime_ms"] == uptime)
         self.assertEqual(len(backend.get("target")[1]["gaps"]), len(bad))
 
-    def test_no_target(self):
+    def test_f08_4_no_target(self):
         self.server.close()
         backend = Backend(self, self.port)
         target = backend.wait_for("target", lambda target: target["error"])
@@ -462,7 +465,7 @@ class AccessTest(ServeTest):
         names = {name.replace("_", "-"): value for name, value in headers.items()}
         return self.backend.request(method, path, body, **names)[0]
 
-    def test_only_this_computer(self):
+    def test_f08_5_only_this_computer(self):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
             try:
                 probe.connect(("192.0.2.1", 9))  # sends nothing. It only chooses the address to send from
@@ -473,7 +476,7 @@ class AccessTest(ServeTest):
         with self.assertRaises(OSError):
             socket.create_connection((address, self.backend.port), timeout=3).close()
 
-    def test_host_header(self):
+    def test_f08_5_host_header(self):
         port = self.backend.port
         for host in (f"127.0.0.1:{port}", f"localhost:{port}"):
             self.assertEqual(self.status(Host=host), 200)
@@ -481,7 +484,7 @@ class AccessTest(ServeTest):
             with self.subTest(host):
                 self.assertEqual(self.status(Host=host), 403)
 
-    def test_origin_header(self):
+    def test_f08_5_origin_header(self):
         port = self.backend.port
         for origin in (f"http://127.0.0.1:{port}", f"http://localhost:{port}"):
             self.assertEqual(self.status(Origin=origin), 200)
