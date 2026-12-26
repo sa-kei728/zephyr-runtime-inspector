@@ -33,9 +33,10 @@ def finish(host):
     with host:
         try:
             out, err = host.communicate(timeout=10)
-        except subprocess.TimeoutExpired:
+        except subprocess.TimeoutExpired as error:
             host.kill()
-            raise
+            out, err = host.communicate()
+            raise AssertionError(f"the Host did not end. Until then, it wrote:\n{out}{err}") from error
     return host.returncode, out, err
 
 

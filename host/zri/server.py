@@ -1,10 +1,11 @@
-"""Serves the API over HTTP, to this computer only."""
+"""Serves the dashboard and its API over HTTP, to this computer only."""
 
 import json
 import socketserver
 import sys
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 from . import api
 from .api import ApiError
@@ -27,15 +28,45 @@ POST = {
 }
 TRACE_FILE = "/api/trace/file"
 
+PAGES = Path(__file__).parent / "web"  # npm run build writes them there
+# The type that a browser needs, by the end of the file name. Other files are not served.
+TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".svg": "image/svg+xml",
+}
+# The pages use only their own files, and no other web site can show them in a frame.
+PAGE_POLICY = (
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+
+
+def read_pages(folder: Path) -> dict[str, tuple[str, bytes]]:
+    """Return the type and the content of each file of the dashboard, by its path in the URL.
+
+    Only these can be asked for, so that no request reaches another file of this computer.
+    """
+    pages = {
+        "/" + path.relative_to(folder).as_posix(): (TYPES[path.suffix], path.read_bytes())
+        for path in folder.rglob("*")
+        if path.suffix in TYPES
+    }
+    if "/index.html" in pages:
+        pages["/"] = pages["/index.html"]
+    return pages
+
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     # On Windows, this option would let two servers share one port.
     allow_reuse_address = sys.platform != "win32"
 
-    def __init__(self, port: int, backend: Backend):
+    def __init__(self, port: int, backend: Backend, pages: dict[str, tuple[str, bytes]]):
         super().__init__((ADDRESS, port), Handler)
         self.backend = backend
+        self.pages = pages
         # A web site can point its own name at this computer. Then its pages would send that name.
         self.hosts = {f"{name}:{self.server_port}" for name in (ADDRESS, "localhost")}
 
@@ -72,6 +103,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", PAGE_POLICY)
         if self.close_connection:
             self.send_header("Connection", "close")
         self.end_headers()
@@ -87,6 +119,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def _get(self):
         path = self.path.partition("?")[0]
+        if path in self.server.pages:
+            return HTTPStatus.OK, *self.server.pages[path]
+        if path == "/":
+            raise ApiError(
+                HTTPStatus.NOT_FOUND,
+                "this copy of the Host has no dashboard. Build it as web/README.md says. The API works without it.",
+            )
         if path == TRACE_FILE:
             return HTTPStatus.OK, "application/json", api.trace_file(self.server.backend)
         return HTTPStatus.OK, "application/json", _json(self._find(GET, path)(self.server.backend))

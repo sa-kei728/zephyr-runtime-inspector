@@ -4,7 +4,7 @@
 
 > Zephyr RTOS向けに、起動時間の内訳表示、FWバージョン間の性能比較、ネットワーク経由の実行時監視を行うツールです。既存のトレース・プロファイリングツールを使い始めるための手引きも載せています。非公式・開発中です。
 
-**現在の状況:** 開発の初期段階です。`native_sim`で動くアプリの起動時間の内訳をTCP経由で表示し、2つのFWの結果を比べられます。周期処理が遅れた原因も調べられます。QEMUでは、スレッドの監視もできます。Zephyr自身が集めているメトリクスは、どちらでも表示できます。Webダッシュボードのためのバックエンドは、HTTPで答えるところまでできました。画面はまだありません。実機ではまだ動かしていません。[既存ツールの手引き](docs/ja/guide/README.md)は初稿を読めます。
+**現在の状況:** 開発の初期段階です。`native_sim`で動くアプリの起動時間の内訳をTCP経由で表示し、2つのFWの結果を比べられます。周期処理が遅れた原因も調べられます。QEMUでは、スレッドの監視もできます。Zephyr自身が集めているメトリクスは、どちらでも表示できます。メトリクスとスレッドは、ブラウザーのダッシュボードでも見られます。実機ではまだ動かしていません。[既存ツールの手引き](docs/ja/guide/README.md)は初稿を読めます。
 
 ## できるようにすること
 
@@ -15,7 +15,7 @@
 | TCP/IP経由のスレッド監視 | デバッグプローブのない機器で、各スレッドがCPUとスタックをどれだけ使っているか |
 | スケジューリング分析 | 周期処理のスレッドがなぜ遅れるのか |
 | Zephyr標準のメトリクス | メモリ、CPUの負荷、ネットワーク統計、自分で定義したカウンターがどう変わるか |
-| Webダッシュボード(予定) | これらをブラウザーでまとめて見て、後から見返せるか |
+| Webダッシュボード(作成中) | これらをブラウザーでまとめて見て、後から見返せるか |
 
 まずZephyrの`native_sim`とQEMUで開発し、その後で実機に対応します。シミュレーターで測った時間は、実機の性能を表しません。
 
@@ -86,15 +86,21 @@ python3 -m zri intervals ~/trace main --zephyr ~/zephyrproject/zephyr
 
 自分のFWでは、`CONFIG_TRACING=y`、`CONFIG_TRACING_CTF=y`、`CONFIG_TRACING_SYNC=y`、`CONFIG_ZRI_TRACE=y`を設定します。`--zephyr`には、FWのビルドに使った版のZephyrを指定してください。記録は終わるまでRAMに置くので、記録できる長さは`CONFIG_ZRI_TRACE_BUFFER_SIZE`で決まります。すぐに満杯になる場合は、`CONFIG_TRACING_SYSCALL=n`などで不要なイベントを減らしてください。UARTに出すログは、1文字ごとにこのイベントを2件生みます。記録中は、各スレッドがスタックを余分に使います(QEMUでは最大172バイト)。余裕があるかを`threads`で確かめてください。
 
-データを自分のプログラムから使うには、バックエンドを動かします。Targetへの接続を1本だけ持ち、Targetが再起動するとつなぎ直します。いくつのプログラムから使っても、JSONで答えます。
+Targetの様子をブラウザーで見るには、`serve`を使います。今のところ、最初に一度だけ画面のビルドが必要で、Node.js 22以降を使います。手順は[web/README.md](web/README.md)(英語)にあります。
 
 ```sh
-python3 -m zri serve 127.0.0.1 --elf ~/zri-demo/zephyr/zephyr.exe --zephyr ~/zephyrproject/zephyr
-# 別の端末で
+python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
+```
+
+表示されたアドレス`http://127.0.0.1:8243/`をブラウザーで開きます。画面は1秒ごとに更新されます。CPUの負荷、メモリ、統計、スレッドと、それぞれの値の直近10分の推移を見られます。推移は開いているページだけが持つので、再読み込みすると消えます。画面をいくつ開いても、`serve`がTargetにつなぐ接続は1本だけです。Targetが再起動すると、自動でつなぎ直します。
+
+自分のプログラムからも、同じデータをJSONで受け取れます。画面をビルドしていなくても使えます。
+
+```sh
 curl http://127.0.0.1:8243/api/metrics
 ```
 
-`/api/target`、`/api/boot`、`/api/threads`、`/api/metrics`が、最新のデータを返します。2つの起動結果の比較やトレースの記録を含むすべての要求は、[F08の仕様](docs/features/F08-backend.md)にあります。バックエンドには、同じPCからしかつなげません。Targetは一度に1つのHostしか扱わないので、ほかのコマンドを使う前に`serve`を止めてください。
+`/api/target`、`/api/boot`、`/api/threads`、`/api/metrics`が、最新のデータを返します。2つの起動結果の比較やトレースの記録を含むすべての要求は、[F08の仕様](docs/features/F08-backend.md)にあります。`serve`には、同じPCからしかつなげません。Targetは一度に1つのHostしか扱わないので、ほかのコマンドを使う前に`serve`を止めてください。
 
 `python3 -m zri watch 127.0.0.1`を実行すると、1秒ごとにメッセージが表示され、接続を確認できます。接続するコマンドはどれも、Targetから10秒間何も届かないと終了します。この長さは`--timeout`で変えられます。
 
@@ -112,6 +118,8 @@ curl http://127.0.0.1:8243/api/metrics
 python3 scripts/check_docs.py          # 要求、機能、テスト、リンクの整合を確認
 python3 -m unittest discover tests     # テスト
 ```
+
+ダッシュボードの検査は別にあり、Node.jsが必要です。[web/README.md](web/README.md)(英語)を参照してください。
 
 GitHub Actionsでも、プルリクエストごとと`main`の更新時に、すべてを実行します。Zephyrがいらないテストは、Windowsでも実行します。
 

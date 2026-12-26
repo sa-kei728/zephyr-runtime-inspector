@@ -25,3 +25,9 @@ __pycache__/
 # Zephyr build output
 build/
 twister-out*/
+
+# Dashboard
+node_modules/
+host/zri/web/
+web/test-results/
+web/playwright-report/

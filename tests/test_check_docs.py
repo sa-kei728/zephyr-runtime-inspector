@@ -91,6 +91,12 @@ class CheckDocsTest(unittest.TestCase):
         self.write("docs/STATUS.md", STATUS.replace("未着手", "完了"))
         self.assert_problem("完了 needs at least one test file")
 
+    def test_tests_of_the_dashboard(self):
+        self.write("docs/features/F01-a.md", FEATURE.replace("なし", "`web/src/a.test.ts`"))
+        self.assert_problem("web/src/a.test.ts does not exist")
+        self.write("web/src/a.test.ts", "")
+        self.assertEqual(check(self.root), [])
+
     def test_done_with_a_test_passes(self):
         done = FEATURE.replace("未着手", "完了").replace("なし", "`tests/test_a.py`")
         self.write("docs/features/F01-a.md", done)

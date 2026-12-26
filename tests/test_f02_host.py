@@ -77,8 +77,8 @@ def line(message, **changes):
     return json.dumps({**message, **changes}).encode() + b"\n"
 
 
-def boot_messages(inits=INITS, **changes):
-    return HELLO + line(BOOT, records=len(inits), **changes) + b"".join(line(i) for i in inits)
+def boot_messages(inits=INITS, hello=HELLO, **changes):
+    return hello + line(BOOT, records=len(inits), **changes) + b"".join(line(i) for i in inits)
 
 
 class BootCommandTest(FakeTargetTest):
