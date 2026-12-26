@@ -9,12 +9,18 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
 
 WORKSPACE = Path(os.environ.get("ZEPHYR_WORKSPACE", "~/zephyrproject")).expanduser()
+
+# Too many compilers at a time use up the memory, and then Linux kills programs.
+# .claude/skills/firmware-build/SKILL.md has the measurements behind these numbers.
+JOBS_OF_A_BUILD = 3
+BUILDS_AT_A_TIME = max(2, (os.cpu_count() or 1) // 2)
 
 
 def needs_zephyr(test_class):
@@ -47,9 +53,31 @@ def west(*arguments):
     return output
 
 
+@contextlib.contextmanager
+def place_for_a_build(places=BUILDS_AT_A_TIME, folder=tempfile.gettempdir()):
+    """Wait until fewer builds than places are going on, in all processes of this computer together."""
+    import fcntl  # not on Windows, where nothing is built
+
+    def take_one(locks):
+        for lock in locks:
+            with contextlib.suppress(BlockingIOError):
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return True
+        return False
+
+    with contextlib.ExitStack() as stack:
+        # Linux gives a lock back when the file is closed, also when the process is killed.
+        names = [f"zri-build-{os.getuid()}-{i}.lock" for i in range(places)]
+        locks = [stack.enter_context(open(Path(folder, name), "w")) for name in names]
+        while not take_one(locks):
+            time.sleep(0.1)
+        yield
+
+
 def build(board, app, directory, *options):
     """Build an app and return the file to run."""
-    west("build", "-b", board, "-d", directory, app, "--", *options)
+    with place_for_a_build():
+        west("build", "-b", board, "-d", directory, f"-o=-j{JOBS_OF_A_BUILD}", app, "--", *options)
     return directory / "zephyr" / ("zephyr.exe" if board == "native_sim" else "zephyr.elf")
 
 
