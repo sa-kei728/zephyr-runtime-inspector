@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that requirements, feature specifications, tests, and links agree.
+"""Check that requirements, feature specifications, tests, source files, and links agree.
 
 Usage: python3 scripts/check_docs.py [repository root]
 
@@ -117,6 +117,14 @@ def check_status(root, features, problems):
             )
 
 
+def check_architecture(root, problems):
+    """Check that the overall specification names every source file, so that its diagrams stay complete."""
+    text = (root / "docs/architecture.md").read_text(encoding="utf-8")
+    for path in sorted([*root.glob("host/zri/*.py"), *root.glob("target/src/*.c")]):
+        if path.name != "__init__.py" and not re.search(rf"(?<!\w){re.escape(path.name)}\b", text):
+            problems.append(f"architecture.md: {path.relative_to(root).as_posix()} is not in the diagrams")
+
+
 def check_links(root, problems):
     """Check that relative links point to existing files."""
     for path in sorted(root.rglob("*.md")):
@@ -137,6 +145,7 @@ def check(root):
     features = read_features(root, problems)
     check_traceability(requirements, features, problems)
     check_status(root, features, problems)
+    check_architecture(root, problems)
     check_links(root, problems)
     return problems
 

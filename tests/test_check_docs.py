@@ -38,6 +38,7 @@ class CheckDocsTest(unittest.TestCase):
         self.write("docs/requirements.md", REQUIREMENTS)
         self.write("docs/features/F01-a.md", FEATURE)
         self.write("docs/STATUS.md", STATUS)
+        self.write("docs/architecture.md", "`boot.py`、sent.c")
 
     def write(self, name, text):
         path = self.root / name
@@ -108,6 +109,20 @@ class CheckDocsTest(unittest.TestCase):
     def test_status_disagrees(self):
         self.write("docs/STATUS.md", STATUS.replace("未着手", "作業中"))
         self.assert_problem("STATUS.md: F01 is '作業中'")
+
+    def test_source_file_missing_from_the_architecture(self):
+        for name in ("host/zri/__init__.py", "host/zri/boot.py", "target/src/sent.c"):
+            self.write(name, "")
+        self.assertEqual(check(self.root), [])
+        self.write("host/zri/oot.py", "")
+        self.write("target/src/new.c", "")
+        self.assertEqual(
+            check(self.root),
+            [
+                "architecture.md: host/zri/oot.py is not in the diagrams",
+                "architecture.md: target/src/new.c is not in the diagrams",
+            ],
+        )
 
     def test_broken_link(self):
         self.write("README.md", "[a](docs/none.md) [b](https://example.com) `[c](x.md)`")

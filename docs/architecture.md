@@ -43,6 +43,142 @@ Targetは一度に1つの相手だけを扱います。バックエンドがそ�
 
 FWへの影響を抑えるため、Targetでは集計や整形をしません。
 
+## OSI参照モデルで見たソフトウェア構成
+
+HostとTargetのファイルを、OSI参照モデルの層に当てはめた図です。実際のプロトコルはTCP/IPなので、第5層から第7層の境目ははっきりしません。1つのファイルが複数の層の役割を持つこともあります。青いところがこのプロジェクトのコードで、灰色のところはOSやZephyrが受け持ちます。
+
+HostとTargetの間で、同じ層どうしがやり取りする内容は次のとおりです。
+
+| 層 | Target ⇔ Host | Host ⇔ ブラウザー |
+|---|---|---|
+| 第7層 アプリケーション | `hello`、`boot`、`threads`、`metrics`、`trace`、`beat`などのメッセージ(`proto` 6)。Hostからの依頼は`trace 時間`だけ | HTTP/1.1。画面のファイルと`/api/...` |
+| 第6層 プレゼンテーション | JSON(UTF-8、1行に1つ)。トレースの中身はCTFのバイナリ | JSON(UTF-8) |
+| 第5層 セッション | 1つの接続が1つのセッション。最初に`hello`を送り、`beat`が届き続けることで生きていると分かる。同時に1つだけ | なし。要求は1つずつ独立している |
+| 第4層 トランスポート | TCP。Targetのポート4243 | TCP。Hostのポート8243 |
+| 第3層 ネットワーク | IPv4 | IPv4。`127.0.0.1`だけ |
+| 第2層と第1層 | イーサネット、またはシミュレーターの中の通信 | PCの中のループバック |
+
+認証と暗号化は、どの層にもありません([D-023](decisions.md))。
+
+### Host側
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
+flowchart TB
+  subgraph out["層の外: 分析、保存、操作"]
+    cli["CLI<br>__main__.py"]
+    analysis["分析と表の作成<br>measurement.py、boot.py、<br>compare.py、threads.py、<br>metrics.py、intervals.py"]
+    store["保存と名前の検索<br>history.py(SQLite)、<br>result_file.py、elf.py"]
+  end
+  subgraph l7["第7層 アプリケーション"]
+    http["HTTPのAPIと画面の配信<br>server.py、api.py"]
+    keep["最新の値の保持<br>backend.py"]
+    msg["メッセージの種類と項目<br>protocol.py<br>trace依頼の送信<br>connection.py"]
+  end
+  subgraph l6["第6層 プレゼンテーション"]
+    ctf["CTFの解釈と変換<br>zephyr_tree.py"]
+    json["JSONの解釈と検査<br>protocol.py"]
+    apijson["JSONの作成と解釈<br>api.py、server.py"]
+  end
+  subgraph l5["第5層 セッション"]
+    session["接続、切断、無通信の検出<br>connection.py<br>1本の維持とつなぎ直し<br>backend.py"]
+    none["なし"]
+  end
+  subgraph l4["第4層 トランスポート"]
+    client["TCPクライアント<br>Pythonのsocket"]
+    server["TCPサーバー 127.0.0.1:8243<br>Pythonのhttp.server"]
+  end
+  subgraph l3["第3層 ネットワーク"]
+    ip["IPv4<br>OS"]
+    loop3["IPv4のループバック<br>OS"]
+  end
+  subgraph l21["第2層 データリンク、第1層 物理"]
+    nic["イーサネット<br>OSとLANアダプター<br>(シミュレーターでは<br>PCの中だけの通信)"]
+    loop2["PCの中だけの通信<br>OS"]
+  end
+  cli --- analysis
+  cli --- store
+  analysis --- http
+  analysis --- msg
+  store --- keep
+  http --- keep --- msg
+  msg --- ctf --- json
+  msg --- json --- session --- client --- ip --- nic
+  http --- apijson --- none --- server --- loop3 --- loop2
+  nic === target(["Target"])
+  loop2 === browser(["ブラウザーの画面<br>web/(React)"])
+  classDef ours fill:#dbeafe,stroke:#2563eb,color:#111827
+  classDef os fill:#f3f4f6,stroke:#9ca3af,color:#111827
+  class cli,analysis,store,msg,keep,http,ctf,json,apijson,session,browser ours
+  class none,client,server,ip,loop3,nic,loop2,target os
+```
+
+- CLIと`zri serve`は、同じ処理でTargetとつながります。`backend.py`、`server.py`、`api.py`を通るのは`zri serve`だけです。
+- `server.py`は、`Host`と`Origin`のヘッダーを第7層で検査し、ほかのWebサイトからの要求を断ります。
+
+### Target側
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
+flowchart TB
+  subgraph out["層の外: アプリとZephyrのカーネル"]
+    app["アプリ<br>zri_app_ready()を呼ぶ"]
+    hooks["起動とトレースのフック<br>Zephyrのカーネル"]
+    api["スレッド、メモリ、CPU、<br>統計の公開API<br>Zephyr"]
+  end
+  subgraph l7["第7層 アプリケーション"]
+    boot["起動の記録<br>boot.c"]
+    trace["トレースの記録<br>trace.c"]
+    state["スレッドとメトリクス<br>threads.c、metrics.c"]
+    agent["hello、beat、送る順番、<br>trace依頼の解釈<br>agent.c"]
+  end
+  subgraph l6["第6層 プレゼンテーション"]
+    json["JSONの作成<br>上の各ファイル、json.h"]
+    ctf["CTFの作成<br>Zephyrのトレース機能"]
+  end
+  subgraph l5["第5層 セッション"]
+    session["Hostを1つずつ受け付け、<br>切れたら次を待つ<br>agent.c"]
+  end
+  subgraph l4["第4層 トランスポート"]
+    port["通信方式の境目<br>transport.h<br>TCPサーバー(4243)<br>transport_tcp.c"]
+    tcp["ソケットとTCP<br>Zephyr<br>(native_simではLinux)"]
+  end
+  subgraph l3["第3層 ネットワーク"]
+    ip["IPv4<br>Zephyr<br>(native_simではLinux)"]
+  end
+  subgraph l21["第2層 データリンク、第1層 物理"]
+    eth["イーサネット<br>Zephyrとボード<br>(シミュレーターでは<br>PCの中だけの通信)"]
+  end
+  app --- boot
+  hooks --- boot
+  hooks --- trace
+  api --- state
+  boot --- agent
+  trace --- agent
+  state --- agent
+  agent --- json
+  trace --- ctf
+  json --- session
+  ctf --- session
+  session --- port --- tcp --- ip --- eth
+  eth === host(["Host"])
+  classDef ours fill:#dbeafe,stroke:#2563eb,color:#111827
+  classDef os fill:#f3f4f6,stroke:#9ca3af,color:#111827
+  class boot,trace,state,agent,json,session,port ours
+  class app,hooks,api,ctf,tcp,ip,eth,host os
+```
+
+- 別の通信方式を加えるときは、`transport.h`の関数を実装したファイルに差し替えます。第5層より上は変えません(REQ-002)。
+- `boot.c`、`threads.c`、`metrics.c`、`trace.c`は互いに独立していて、使わないものはビルドから外せます。
+
+第4層から第1層を受け持つものは、動かす環境で変わります。
+
+| 層 | native_sim | QEMU(`qemu_x86`) | FRDM-MCXN947(実機では未確認) |
+|---|---|---|---|
+| 第4層 | LinuxのTCP | ZephyrのTCP | ZephyrのTCP |
+| 第3層 | LinuxのIPv4、`127.0.0.1` | ZephyrのIPv4、`10.0.2.15`。QEMUがPCの`127.0.0.1:4243`から転送する | ZephyrのIPv4、`192.168.10.2`かDHCP |
+| 第2層と第1層 | PCの中だけの通信 | QEMUの仮想のLANアダプター(e1000) | ボードのイーサネット(`enet`)とLANケーブル |
+
 ## 設計の方針
 
 - **Zephyr本体は変更しない。** Zephyrモジュールとして組み込み、公開されたフックとAPIだけを使います。

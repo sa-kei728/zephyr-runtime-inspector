@@ -29,7 +29,7 @@
 
 [F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
 
-1. ボードが届いたら、F06の「ボードが届いたときの手順」を進める。
+1. ボードが届いたら、F06の「ボードが届いたときの手順」を進める。動いたら、実機の写真をREADMEに加え、対応環境の表を直す。
 2. 起動時間の一覧を取得できたら、Raspberry Pi Pico Hを使って、F06の「時間を比べる手順」を進める。
 
 別のPCで再開するときは、先にF01の手順1と2で環境を作る。
@@ -68,12 +68,14 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 | 全体の仕組み | [全体仕様](architecture.md) |
 | 各機能の動作と受け入れ条件 | [features/](features/) |
 | なぜそう決めたのか | [決定記録](decisions.md) |
+| このツールの使い方 | [Board側](ja/board.md)、[Host側](ja/host.md) |
 | 既存ツールの使い方 | [手引き](ja/guide/README.md) |
 
 ## 作業記録
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-26: READMEをクイックスタート、画面の例、対応環境に絞り、使い方をBoard側とHost側の文書に分けた。全体仕様に、OSI参照モデルに沿ったHostとTargetの構成図を加えた。この形を保つスキル`user-docs`も作った([D-039](decisions.md))。
 - 2026-12-26: `v0.2.0`をプレリリースとして公開した。リリースノートをGitHub Actionsで作る流れと、`v0.1.0`のFW(`native_sim`)がこの版のHostにつながることを確かめた。
 - 2026-12-26: F10の2回目。過去の記録を見る画面を作った。QEMUのデモで確かめ、実機では未確認。
 - 2026-12-26: F10の1回目。`zri serve`がメトリクスとスレッドの状態をSQLiteに保存し、APIで返すようにした([D-038](decisions.md))。`native_sim`とQEMUで確かめ、実機では未確認。

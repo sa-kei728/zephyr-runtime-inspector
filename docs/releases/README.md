@@ -13,6 +13,7 @@ Each release has a file here with its notes, such as [v0.1.0.md](v0.1.0.md). `sc
    ```
 
 3. GitHub Actions runs every test, and then makes a draft of the release with the archive and the notes. Check it on GitHub, and publish it there.
+4. Change the version in the Quick Start of `README.md` and `README.ja.md`, and run its commands.
 
 ## Release by hand
 

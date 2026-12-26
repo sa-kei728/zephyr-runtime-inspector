@@ -10,7 +10,8 @@
     "check": "tsc",
     "test": "vitest run",
     "build": "vite build",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "screenshots": "node screenshots.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

@@ -30,6 +30,16 @@ $env:ZRI_PYTHON = "wsl -d Ubuntu-24.04 -- python3"
 npm run e2e
 ```
 
+## Pictures of the documents
+
+`npm run screenshots` takes the pictures in `docs/images/` again. It takes about a minute. It needs the browser of `npm run e2e`, and the demo in QEMU as in the Quick Start of the [README](../README.md#quick-start). Start `zri serve` from the clone in the folder `host`, with a new file for the history, so that the pictures show no folder of yours:
+
+```sh
+python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --history /tmp/zri-demo.sqlite
+```
+
+Look at the pictures before you commit them.
+
 ## Release
 
 The archive has the Host and the built page, and needs only Python. To see what is in it, run `python3 scripts/make_release.py v0.0.0` in the repository after a build. It writes `build/zri-v0.0.0.zip`.

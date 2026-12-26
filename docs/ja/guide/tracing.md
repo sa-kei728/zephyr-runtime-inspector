@@ -63,6 +63,6 @@ LinuxかWSL2が必要です。ワークスペースの`zephyr`フォルダで実
 
 UART、USB、デバッガーで読み出すRAMなど、トレースを取り出す手段が必要です。それぞれの設定は[サンプルのREADME](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.1/samples/subsys/tracing/basic/README.rst)にあります。トレースは機器の負荷を増やすため、処理のタイミングが少し変わります。
 
-ネットワークにつながる機器なら、このプロジェクトの[`trace`コマンド](../../../README.ja.md#試してみる)でもトレースを取り出せます。実機ではまだ試していません。
+ネットワークにつながる機器なら、このプロジェクトの[`trace`コマンド](../host.md#スレッドが遅れる原因)でもトレースを取り出せます。実機ではまだ試していません。
 
 公式文書: [Tracing](https://docs.zephyrproject.org/4.5.0/services/tracing/index.html)

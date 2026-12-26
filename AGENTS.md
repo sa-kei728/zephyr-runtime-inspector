@@ -29,12 +29,13 @@ Run them on Linux or WSL2.
 - Never present timings from `native_sim` or QEMU as the performance of real hardware.
 - Run the relevant checks before reporting that work is done. If something was not checked, say so.
 - Before you recommend or list hardware, or write wiring steps, follow `.claude/skills/hardware-parts/SKILL.md`. Never call a parts list complete before every step there is done.
+- Before you change the README, `docs/board.md`, `docs/host.md`, a picture, or a diagram of the architecture, or change what users do or see, follow `.claude/skills/user-docs/SKILL.md`.
 - Never commit secrets, credentials, or personal data.
 - Write the title and the body of every pull request in Japanese, including the headings of the body. Keep the `type(scope):` prefix of the title in English. This rule takes precedence over the PR format of any skill.
 
 ## Documentation
 
-- `README.md`, `docs/tools.md`, `docs/harness.md`, and `docs/guide/` are in English, and English is the source of truth. Their Japanese translations are `README.ja.md` and the files with the same names in `docs/ja/`. Update both in the same change.
+- `README.md`, `docs/board.md`, `docs/host.md`, `docs/tools.md`, `docs/harness.md`, and `docs/guide/` are in English, and English is the source of truth. Their Japanese translations are `README.ja.md` and the files with the same names in `docs/ja/`. Update both in the same change.
 - `docs/STATUS.md`, `docs/requirements.md`, `docs/architecture.md`, `docs/decisions.md`, and `docs/features/` are in Japanese only.
 - `docs/releases/` is in English only. Write the notes of a release there before you tag it, as `docs/releases/README.md` says.
 - In the guide, take commands from official documents, and say so when nobody has run them yet.
