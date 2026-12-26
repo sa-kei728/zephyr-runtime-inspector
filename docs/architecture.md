@@ -63,6 +63,7 @@ HostとTargetの間で、同じ層どうしがやり取りする内容は次の�
 ### Host側
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
 flowchart TB
   subgraph out["層の外: 分析、保存、操作"]
     cli["CLI<br>__main__.py"]
@@ -118,6 +119,7 @@ flowchart TB
 ### Target側
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
 flowchart TB
   subgraph out["層の外: アプリとZephyrのカーネル"]
     app["アプリ<br>zri_app_ready()を呼ぶ"]
