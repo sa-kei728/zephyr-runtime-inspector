@@ -4,6 +4,7 @@
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/init.h>
 #include <zephyr/kernel.h>
+#include <zephyr/stats/stats.h>
 
 #include <zri/boot.h>
 
@@ -41,12 +42,22 @@ static void lower_boot_signal(void)
 }
 #endif
 
+/* A value of the application. The metrics command shows it without knowing it. */
+STATS_SECT_START(demo)
+STATS_SECT_ENTRY32(wakeups)
+STATS_SECT_END;
+STATS_NAME_START(demo)
+STATS_NAME(demo, wakeups)
+STATS_NAME_END(demo);
+static STATS_SECT_DECL(demo) demo;
+
 /* The agent runs in its own thread, so the demo is ready at once. */
 int main(void)
 {
 	struct k_timer timer;
 
 	lower_boot_signal();
+	(void)STATS_INIT_AND_REG(demo, STATS_SIZE_32, "demo");
 	zri_app_ready();
 
 	/* Wake up every 100 ms, so that a trace has something to show. */
@@ -54,6 +65,7 @@ int main(void)
 	k_timer_start(&timer, K_MSEC(100), K_MSEC(100));
 	while (true) {
 		k_timer_status_sync(&timer);
+		STATS_INC(demo, wakeups);
 	}
 	return 0;
 }

@@ -95,6 +95,62 @@ config ZRI_THREADS_MAX
 
 endif # ZRI_THREADS
 
+menuconfig ZRI_METRICS
+	bool "Zephyr Runtime Inspector standard metrics"
+	help
+	  Report the metrics that Zephyr itself collects. The agent sends them
+	  to the Host while it is connected. This does not turn on Zephyr's
+	  collection. Each kind below appears once its options are set.
+
+if ZRI_METRICS
+
+config ZRI_METRICS_HEAP
+	bool "Use of the heaps"
+	depends on SYS_HEAP_RUNTIME_STATS && SYS_HEAP_ARRAY_SIZE > 0
+	default y
+	help
+	  Only the first SYS_HEAP_ARRAY_SIZE heaps are known. Say no when the
+	  application takes the memory of a heap away again: Zephyr would
+	  still list that heap.
+
+config ZRI_METRICS_SLAB
+	bool "Use of the memory slabs"
+	depends on OBJ_CORE_MEM_SLAB
+	default y
+	help
+	  The largest use is known only with MEM_SLAB_TRACE_MAX_UTILIZATION.
+
+config ZRI_METRICS_SLABS_MAX
+	int "Number of memory slabs to report"
+	depends on ZRI_METRICS_SLAB
+	range 1 1024
+	default 32
+	help
+	  The slabs after these are only counted. On a 32-bit target, each
+	  takes 16 bytes of RAM.
+
+config ZRI_METRICS_CPU
+	bool "Load of each CPU"
+	depends on SCHED_THREAD_USAGE_ALL
+	depends on !ARCH_POSIX # no time passes while code runs there
+	default y
+
+config ZRI_METRICS_STATS
+	bool "Statistics that the application and the drivers register"
+	depends on STATS
+	default y
+	help
+	  Without STATS_NAMES, the values are called s0, s1, and so on.
+
+config ZRI_METRICS_NET
+	bool "Network statistics of each interface"
+	depends on NET_STATISTICS_USER_API && NET_STATISTICS_PER_INTERFACE
+	default y
+	help
+	  The connection of the agent itself is in them too.
+
+endif # ZRI_METRICS
+
 # Zephyr's own list of outputs for traces. This file is read before Zephyr's. Without these
 # defaults, a build that has no serial port and chooses no output would get ZRI_TRACE.
 choice TRACING_BACKEND_CHOICE

@@ -19,7 +19,7 @@ from zri.protocol import (  # noqa: E402
 )
 
 HELLO = (
-    b'{"type": "hello", "proto": 5, "fw": "0.1.0", "board": "native_sim", "zephyr": "4.5.1", '
+    b'{"type": "hello", "proto": 6, "fw": "0.1.0", "board": "native_sim", "zephyr": "4.5.1", '
     b'"trace_buffer": null}\n'
 )
 BEAT_1 = b'{"type": "beat", "seq": 1, "uptime_ms": 1000}\n'
@@ -39,10 +39,10 @@ class CommandTest(FakeTargetTest):
         self.assertNotIn("beat 3", out)
 
     def test_f01_4_unsupported_proto_is_an_error(self):
-        host, _ = self.serve(HELLO.replace(b'"proto": 5', b'"proto": 4') + BEAT_1, "watch")
+        host, _ = self.serve(HELLO.replace(b'"proto": 6', b'"proto": 5') + BEAT_1, "watch")
         result = finish(host)
         self.assert_reports_error(result)
-        self.assertIn("protocol 4", result[2])
+        self.assertIn("protocol 5", result[2])
         self.assertNotIn("beat", result[1])
 
     def test_malformed_message_is_an_error(self):
@@ -124,9 +124,9 @@ class ParseTest(unittest.TestCase):
     def test_malformed_hello(self):
         for line in (
             BEAT_1,
-            HELLO.replace(b'"proto": 5, ', b""),
-            HELLO.replace(b'"proto": 5', b'"proto": "5"'),
-            HELLO.replace(b'"proto": 5', b'"proto": true'),
+            HELLO.replace(b'"proto": 6, ', b""),
+            HELLO.replace(b'"proto": 6', b'"proto": "5"'),
+            HELLO.replace(b'"proto": 6', b'"proto": true'),
             HELLO.replace(b'"fw": "0.1.0", ', b""),
             HELLO.replace(b'"0.1.0"', b"1"),
             HELLO.replace(b', "zephyr": "4.5.1"', b""),

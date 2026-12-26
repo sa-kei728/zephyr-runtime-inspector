@@ -10,6 +10,7 @@
 #include <zephyr/version.h>
 
 #include "boot.h"
+#include "metrics.h"
 #include "threads.h"
 #include "trace.h"
 #include "transport.h"
@@ -22,7 +23,7 @@ LOG_MODULE_REGISTER(zri_agent);
 #define TRACE_BUFFER "null"
 #endif
 
-static const char hello[] = "{\"type\": \"hello\", \"proto\": 5, \"fw\": \"" APP_VERSION_STRING
+static const char hello[] = "{\"type\": \"hello\", \"proto\": 6, \"fw\": \"" APP_VERSION_STRING
 			    "\", \"board\": \"" CONFIG_BOARD
 			    "\", \"zephyr\": \"" KERNEL_VERSION_STRING
 			    "\", \"trace_buffer\": " TRACE_BUFFER "}\n";
@@ -44,9 +45,18 @@ struct input {
 	bool is_too_long; /* The data is the rest of such a line. */
 };
 
-static int report_threads(void)
+/* What changes while the firmware runs. */
+static int report_state(void)
 {
-	return IS_ENABLED(CONFIG_ZRI_THREADS) ? zri_threads_report(zri_transport_send) : 0;
+	int err = 0;
+
+	if (IS_ENABLED(CONFIG_ZRI_THREADS)) {
+		err = zri_threads_report(zri_transport_send);
+	}
+	if (IS_ENABLED(CONFIG_ZRI_METRICS) && err == 0) {
+		err = zri_metrics_report(zri_transport_send);
+	}
+	return err;
 }
 
 /* Returns how many ms to record, or 0 when the line up to end is not a valid request. */
@@ -155,7 +165,7 @@ static void serve_peer(void)
 		err = zri_boot_report(zri_transport_send);
 	}
 	if (err == 0) {
-		err = report_threads();
+		err = report_state();
 	}
 	while (err == 0 && serve_requests(&input) == 0) {
 		seq++;
@@ -164,7 +174,7 @@ static void serve_peer(void)
 			 seq, k_uptime_get());
 		err = zri_transport_send(beat, strlen(beat));
 		if (err == 0) {
-			err = report_threads();
+			err = report_state();
 		}
 	}
 }

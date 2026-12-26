@@ -8,9 +8,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import BinaryIO
 
-PROTO = 5
+PROTO = 6
 MAX_LINE = 4096
 
+SOURCES = ("heap", "slab", "cpu", "stats", "net")
 INIT_LEVELS = ("EARLY", "PRE_KERNEL_1", "PRE_KERNEL_2", "POST_KERNEL", "APPLICATION", "SMP")
 UINT32 = range(2**32)
 HZ = range(1, 2**32)
@@ -92,6 +93,26 @@ class Thread:
 
 
 @dataclass(frozen=True)
+class Metrics:
+    """One look at the metrics that Zephyr collects. As many Metric messages follow as there are records."""
+
+    sources: tuple[str, ...]  # what the firmware collects, even when there is no record of it
+    records: int
+    lost: int  # memory slabs
+    heaps_full: bool  # Zephyr's list of heaps is full, so that there may be more
+
+
+@dataclass(frozen=True)
+class Metric:
+    """Values of one item. An item with many values takes several messages."""
+
+    source: str
+    id: int
+    name: str | None
+    values: dict[str, int | None]  # None: not measured
+
+
+@dataclass(frozen=True)
 class Trace:
     """A recording. As many bytes of CTF data follow."""
 
@@ -100,17 +121,18 @@ class Trace:
     address: int  # bytes that a network address takes in the data
 
 
-Message = Hello | Beat | Boot | Init | Threads | Thread | Trace
+Message = Hello | Beat | Boot | Init | Threads | Thread | Metrics | Metric | Trace
 
 # The order of the messages: what may come next, after the records that a message announces.
 NEXT = {
-    Hello: ("boot", "threads", "beat", "trace"),
-    Boot: ("threads", "beat", "trace"),
-    Threads: ("beat", "trace"),
-    Beat: ("threads", "beat", "trace"),
+    Hello: ("boot", "threads", "metrics", "beat", "trace"),
+    Boot: ("threads", "metrics", "beat", "trace"),
+    Threads: ("metrics", "beat", "trace"),
+    Metrics: ("beat", "trace"),
+    Beat: ("threads", "metrics", "beat", "trace"),
     Trace: ("beat",),
 }
-RECORDS = {Boot: "init", Threads: "thread"}
+RECORDS = {Boot: "init", Threads: "thread", Metrics: "metric"}
 
 
 def read_messages(stream: BinaryIO) -> Iterator[tuple[Message, list[Message] | bytes]]:
@@ -210,6 +232,27 @@ def _thread(message):
     )
 
 
+def _metrics(message):
+    return Metrics(
+        sources=tuple(source(name) for name in field(message, "sources", list)),
+        records=number(message, "records", UINT32),
+        lost=number(message, "lost", UINT32),
+        heaps_full=field(message, "heaps_full", bool),
+    )
+
+
+def _metric(message):
+    values = field(message, "values", dict)
+    if not all(key.isprintable() for key in values):
+        raise ProtocolError(f"the name of a value has control characters: {list(values)!r}")
+    return Metric(
+        source=source(message.get("source")),
+        id=number(message, "id", ADDRESS),
+        name=or_none(field, message, "name", str),
+        values={key: or_none(number, values, key, UINT64) for key in values},
+    )
+
+
 def _trace(message):
     return Trace(
         bytes=number(message, "bytes", UINT32),
@@ -224,9 +267,17 @@ PARSERS = {
     "init": _init,
     "threads": _threads,
     "thread": _thread,
+    "metrics": _metrics,
+    "metric": _metric,
     "beat": _beat,
     "trace": _trace,
 }
+
+
+def source(name):
+    if name not in SOURCES:
+        raise ProtocolError(f"unknown source of metrics: {name!r}")
+    return name
 
 
 def init_level(message):

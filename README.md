@@ -4,7 +4,7 @@
 
 > Boot-time breakdown, firmware-to-firmware performance comparison, and network-based runtime monitoring for Zephyr RTOS, plus a beginner-friendly guide to existing Zephyr tracing and profiling tools. Unofficial, work in progress.
 
-**Status:** early development. Boot-time breakdown, firmware comparison, and scheduling analysis work on `native_sim` over TCP, and thread monitoring works in QEMU. The project has not run on real hardware yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
+**Status:** early development. Boot-time breakdown, firmware comparison, and scheduling analysis work on `native_sim` over TCP, and thread monitoring works in QEMU. The metrics that Zephyr itself collects can be shown on both. The project has not run on real hardware yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
 
 ## What it will do
 
@@ -14,14 +14,14 @@
 | Firmware comparison | What got slower after this update? |
 | Thread monitoring over TCP/IP | How much CPU and stack does each thread use, on a device without a debug probe? |
 | Scheduling analysis | Why does my periodic thread run late? |
-| Zephyr's own metrics (planned) | How do memory, CPU load, network statistics, and my own counters change? |
+| Zephyr's own metrics | How do memory, CPU load, network statistics, and my own counters change? |
 | Web dashboard (planned) | Can I see all of this in a browser, and look back at it later? |
 
 Development starts on Zephyr's `native_sim` and QEMU, and moves to real hardware later. Timings measured on simulators do not represent the performance of real hardware.
 
 ## Existing tools
 
-Zephyr already has good tools for many of these questions, and this project does not try to replace them. The metrics that Zephyr itself collects will be read through its public APIs, not measured again. The [guide](docs/guide/README.md) helps you pick one and get started. For example, if you have a debug probe and want to watch threads, use [ZView](docs/guide/zview.md).
+Zephyr already has good tools for many of these questions, and this project does not try to replace them. The metrics that Zephyr itself collects are read through its public APIs, not measured again. The [guide](docs/guide/README.md) helps you pick one and get started. For example, if you have a debug probe and want to watch threads, use [ZView](docs/guide/zview.md).
 
 ## Try it
 
@@ -64,6 +64,16 @@ python3 -m zri threads 127.0.0.1
 ```
 
 The table is updated every second, with the thread that used the CPU most at the top. `STACK LOW` marks a thread that has used more than 80% of its stack; change the limit with `--stack-limit`. In your own firmware, turn the report on with `CONFIG_ZRI_THREADS=y`. If a thread never pauses, also raise the priority of the agent with `CONFIG_ZRI_AGENT_PRIORITY_OVERRIDE=y` and `CONFIG_ZRI_AGENT_PRIORITY`. Otherwise the agent cannot run, and nothing is shown.
+
+To see the metrics that Zephyr itself collects, use `metrics`. It works with both demos, but `native_sim` has no CPU load, and its network counters stay at 0:
+
+```sh
+python3 -m zri metrics 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf
+```
+
+It shows the use of each heap and memory slab, the load of each CPU, the network statistics, and the values that your application and the drivers register with Zephyr's [statistics module](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.1/include/zephyr/stats/stats.h). `CHANGE` is the difference from one second before. `--elf` gives heaps and slabs their names. For `native_sim`, name `zephyr.exe` instead.
+
+In your own firmware, set `CONFIG_ZRI_METRICS=y` and turn on what you want Zephyr to collect. [prj.conf](target/app/prj.conf) of the demo turns on everything. The command names the options for whatever the firmware does not collect. The network statistics include the connection of this tool itself, about 2 KB per second for the metrics.
 
 To find out why a periodic thread runs late, record what the firmware does. This works with both demos:
 

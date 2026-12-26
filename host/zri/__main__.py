@@ -16,10 +16,11 @@ from pathlib import Path
 
 from .boot import report
 from .compare import Limits, compare, render, warnings
-from .elf import ElfError, function_names
+from .elf import ElfError, function_names, variable_names
 from .intervals import ThreadChoiceError, analyze, render as render_intervals
 from .measurement import from_messages
-from .protocol import Beat, Boot, ProtocolError, Threads, Trace, read_messages
+from .metrics import metric_tables
+from .protocol import Beat, Boot, Metrics, ProtocolError, Threads, Trace, read_messages
 from .result_file import ResultFileError, from_json, to_json
 from .threads import compare_samples, thread_table
 from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError
@@ -83,17 +84,41 @@ def boot(args):
             file.write(to_json(measurement))
 
 
-def threads(args):
+def looks(messages, kind):
+    """Give the messages of this kind with their records, or nothing when the firmware does not send them."""
+    # A Target sends all that it reports before its first beat.
+    before_beat = itertools.takewhile(lambda message: not isinstance(message[0], Beat), messages)
+    first = next((message for message in before_beat if isinstance(message[0], kind)), None)
+    if first:
+        yield first
+        yield from (message for message in messages if isinstance(message[0], kind))
+
+
+def show_looks(args, kind, error, table):
+    """Show a table for each two looks in a row."""
     with connect(args) as (_, messages, _):
-        first = next(sample for sample in messages if not isinstance(sample[0], Boot))
-        if not isinstance(first[0], Threads):
-            sys.exit("error: the firmware does not report its threads. Build it with CONFIG_ZRI_THREADS=y.")
-        samples = itertools.chain([first], (sample for sample in messages if isinstance(sample[0], Threads)))
-        tables = (
-            thread_table(compare_samples(before, after), after[0].lost, args.stack_limit)
-            for before, after in itertools.pairwise(samples)
-        )
-        show_each(take(args.count, tables))
+        found = looks(messages, kind)
+        first = next(found, None)
+        if first is None:
+            sys.exit(f"error: {error}")
+        pairs = itertools.pairwise(itertools.chain([first], found))
+        show_each(take(args.count, (table(before, after) for before, after in pairs)))
+
+
+def threads(args):
+    def table(before, after):
+        return thread_table(compare_samples(before, after), after[0].lost, args.stack_limit)
+
+    show_looks(args, Threads, "the firmware does not report its threads. Build it with CONFIG_ZRI_THREADS=y.", table)
+
+
+def metrics(args):
+    names = variable_names(args.elf.read_bytes()) if args.elf else {}
+
+    def table(before, after):
+        return metric_tables(before, after, names)
+
+    show_looks(args, Metrics, "the firmware does not report metrics. Build it with CONFIG_ZRI_METRICS=y.", table)
 
 
 def understands_escapes(output):
@@ -236,6 +261,15 @@ def main():
         help="warn when a thread has used more than P%% of its stack (default: %(default)s)",
     )  # fmt: skip
     threads_parser.set_defaults(run=threads)
+
+    metrics_parser = commands.add_parser(
+        "metrics", parents=[target], help="show the memory, CPU, network, and other statistics of Zephyr"
+    )
+    metrics_parser.add_argument("--count", type=int, metavar="N", help="exit after N looks")
+    metrics_parser.add_argument(
+        "--elf", type=Path, metavar="FILE", help="show the names of heaps and slabs from this firmware file"
+    )
+    metrics_parser.set_defaults(run=metrics)
 
     trace_parser = commands.add_parser(
         "trace", parents=[target, zephyr], help="record what the threads do, and save it"
