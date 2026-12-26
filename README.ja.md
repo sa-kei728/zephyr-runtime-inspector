@@ -87,7 +87,7 @@ python3 -m zri intervals ~/trace main --zephyr ~/zephyrproject/zephyr
 
 自分のFWでは、`CONFIG_TRACING=y`、`CONFIG_TRACING_CTF=y`、`CONFIG_TRACING_SYNC=y`、`CONFIG_ZRI_TRACE=y`を設定します。`--zephyr`には、FWのビルドに使った版のZephyrを指定してください。記録は終わるまでRAMに置くので、記録できる長さは`CONFIG_ZRI_TRACE_BUFFER_SIZE`で決まります。すぐに満杯になる場合は、`CONFIG_TRACING_SYSCALL=n`などで不要なイベントを減らしてください。UARTに出すログは、1文字ごとにこのイベントを2件生みます。記録中は、各スレッドがスタックを余分に使います(QEMUでは最大172バイト)。余裕があるかを`threads`で確かめてください。
 
-Targetの様子をブラウザーで見るには、`serve`を使います。[Releases](https://github.com/sa-kei728/zephyr-runtime-inspector/releases)のzipには画面が入っていて、Pythonだけで動きます。ただし、まだ一度もリリースしていません。それまでの間と、リポジトリをcloneして使う場合は、Node.js 22以降で一度だけ画面をビルドしてください。手順は[web/README.md](web/README.md)(英語)にあります。
+Targetの様子をブラウザーで見るには、`serve`を使います。[Releases](https://github.com/sa-kei728/zephyr-runtime-inspector/releases)のzipには画面が入っていて、Pythonだけで動きます。リポジトリをcloneして使う場合は、Node.js 22以降で一度だけ画面をビルドしてください。手順は[web/README.md](web/README.md)(英語)にあります。
 
 ```sh
 python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr

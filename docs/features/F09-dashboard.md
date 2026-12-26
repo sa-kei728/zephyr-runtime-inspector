@@ -4,7 +4,7 @@
 |---|---|
 | 状態 | 完了 |
 | 対応する要求 | REQ-022, REQ-023, REQ-024, REQ-025 |
-| テスト | `tests/test_f09_host.py`, `web/src/dashboard.test.ts`, `web/src/plot.test.ts`, `web/src/App.test.tsx`, `web/src/boot.test.tsx`, `tests/test_make_release.py`, `web/e2e/dashboard.spec.ts` |
+| テスト | `tests/test_f09_host.py`, `web/src/dashboard.test.ts`, `web/src/plot.test.ts`, `web/src/App.test.tsx`, `web/src/boot.test.tsx`, `tests/test_make_release.py`, `tests/test_release_notes.py`, `web/e2e/dashboard.spec.ts` |
 
 ## 目的
 
@@ -64,6 +64,9 @@
 
 - `scripts/make_release.py`が、Hostとビルド済みの画面を1つのzipにまとめる。展開したフォルダーで`python3 -m zri`を実行できる。Pythonのほかには何もいらない。画面に含まれるライブラリのライセンスも入れる。
 - `v1.2.3`の形のタグをpushすると、GitHub Actionsがすべてのテストを実行し、通ったら、zipを付けたリリースの下書きを作る。公開は人が行う([D-036](../decisions.md))。
+- リリースノートは`scripts/release_notes.py`が作る。版ごとに書く`docs/releases/v1.2.3.md`の後に、前のリリースからの変更の一覧をGitの履歴から加える。ネットワークは使わない。同じ版なら、誰がいつ実行しても同じ内容になる([D-037](../decisions.md))。
+- GitHub Actionsも同じスクリプトを使う。`docs/releases/`にその版のファイルがなければ、テストを始める前に失敗する。
+- 手作業でのリリースと、リリースノートの作り直しは、[docs/releases/README.md](../releases/README.md)の手順で行う。
 - ブラウザーのテストは、zipを展開したものに対して実行する。配るものそのものを確かめるため。
 
 ## 受け入れ条件
@@ -81,7 +84,7 @@ F09-5を除き、`web/e2e/dashboard.spec.ts`が、代わりのTargetにつない
 
 ## 未決事項
 
-- リリースはまだ一度も行っていない。タグをpushしてから下書きができるまでの流れは、最初のリリースで確かめる。
+- リリースノートをGitHub Actionsで作る流れは、次のタグで確かめる。`v0.1.0`は、GitHub Actionsが作った下書きのリリースノートを、手元で作ったものに差し替えて公開した。
 - 受け取った`trace.json`を、Perfettoのサイトで開くこと。
 - FirefoxとSafariでの表示は確かめていない。
 - 値が数百ある大きなFWでの、画面の重さ。
