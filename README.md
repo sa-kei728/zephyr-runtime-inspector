@@ -4,7 +4,7 @@
 
 > Boot-time breakdown, firmware-to-firmware performance comparison, and network-based runtime monitoring for Zephyr RTOS, plus a beginner-friendly guide to existing Zephyr tracing and profiling tools. Unofficial, work in progress.
 
-**Status:** early development. Boot-time breakdown, firmware comparison, and scheduling analysis work on `native_sim` over TCP, and thread monitoring works in QEMU. The metrics that Zephyr itself collects can be shown on both. The project has not run on real hardware yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
+**Status:** early development. Boot-time breakdown, firmware comparison, and scheduling analysis work on `native_sim` over TCP, and thread monitoring works in QEMU. The metrics that Zephyr itself collects can be shown on both. A backend for a web dashboard answers over HTTP, but there is no web page yet. The project has not run on real hardware yet. The [guide to existing tools](docs/guide/README.md) is available as a first draft.
 
 ## What it will do
 
@@ -85,6 +85,16 @@ python3 -m zri intervals ~/trace main --zephyr ~/zephyrproject/zephyr
 `trace` records for one second (change this with `--ms`) and saves a folder. Open `trace.json` from it at [ui.perfetto.dev](https://ui.perfetto.dev) to see every thread and interrupt on a timeline. `intervals` shows the shortest, average, and longest time between the starts of a thread, and what ran while the thread waited for the longest one. The demo's `main` thread wakes up every 100 ms.
 
 In your own firmware, set `CONFIG_TRACING=y`, `CONFIG_TRACING_CTF=y`, `CONFIG_TRACING_SYNC=y`, and `CONFIG_ZRI_TRACE=y`. `--zephyr` must point to the Zephyr version that the firmware was built with. The recording stays in RAM until it ends, so its length depends on `CONFIG_ZRI_TRACE_BUFFER_SIZE`. If the buffer fills up too early, leave out events that you do not need, for example with `CONFIG_TRACING_SYSCALL=n`: every character that is logged to a UART makes two of them. Each thread needs more stack while recording, up to 172 bytes more in QEMU. Check with `threads` that yours have room.
+
+To use the data in your own program, start the backend. It keeps one connection to the target, connects again when the target restarts, and answers any number of clients in JSON:
+
+```sh
+python3 -m zri serve 127.0.0.1 --elf ~/zri-demo/zephyr/zephyr.exe --zephyr ~/zephyrproject/zephyr
+# In another terminal
+curl http://127.0.0.1:8243/api/metrics
+```
+
+`/api/target`, `/api/boot`, `/api/threads`, and `/api/metrics` return the latest data. The [specification](docs/features/F08-backend.md) (Japanese) lists everything, including how to compare two boots and record a trace. The backend accepts connections only from the same computer. The target serves one host at a time, so stop `serve` before you use the other commands.
 
 `python3 -m zri watch 127.0.0.1` checks the connection by showing a message every second. Every command that connects gives up when the target is silent for 10 seconds; change this with `--timeout`.
 

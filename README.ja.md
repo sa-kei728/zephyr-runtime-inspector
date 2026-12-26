@@ -4,7 +4,7 @@
 
 > Zephyr RTOS向けに、起動時間の内訳表示、FWバージョン間の性能比較、ネットワーク経由の実行時監視を行うツールです。既存のトレース・プロファイリングツールを使い始めるための手引きも載せています。非公式・開発中です。
 
-**現在の状況:** 開発の初期段階です。`native_sim`で動くアプリの起動時間の内訳をTCP経由で表示し、2つのFWの結果を比べられます。周期処理が遅れた原因も調べられます。QEMUでは、スレッドの監視もできます。Zephyr自身が集めているメトリクスは、どちらでも表示できます。実機ではまだ動かしていません。[既存ツールの手引き](docs/ja/guide/README.md)は初稿を読めます。
+**現在の状況:** 開発の初期段階です。`native_sim`で動くアプリの起動時間の内訳をTCP経由で表示し、2つのFWの結果を比べられます。周期処理が遅れた原因も調べられます。QEMUでは、スレッドの監視もできます。Zephyr自身が集めているメトリクスは、どちらでも表示できます。Webダッシュボードのためのバックエンドは、HTTPで答えるところまでできました。画面はまだありません。実機ではまだ動かしていません。[既存ツールの手引き](docs/ja/guide/README.md)は初稿を読めます。
 
 ## できるようにすること
 
@@ -85,6 +85,16 @@ python3 -m zri intervals ~/trace main --zephyr ~/zephyrproject/zephyr
 `trace`は1秒間(`--ms`で変更可)記録し、フォルダに保存します。その中の`trace.json`を[ui.perfetto.dev](https://ui.perfetto.dev)で開くと、すべてのスレッドと割り込みの動きを時系列で見られます。`intervals`は、スレッドが動き始める間隔の最小、平均、最大と、最も長い間隔で待たされていた間に何が動いていたかを表示します。デモの`main`スレッドは、100 msごとに動きます。
 
 自分のFWでは、`CONFIG_TRACING=y`、`CONFIG_TRACING_CTF=y`、`CONFIG_TRACING_SYNC=y`、`CONFIG_ZRI_TRACE=y`を設定します。`--zephyr`には、FWのビルドに使った版のZephyrを指定してください。記録は終わるまでRAMに置くので、記録できる長さは`CONFIG_ZRI_TRACE_BUFFER_SIZE`で決まります。すぐに満杯になる場合は、`CONFIG_TRACING_SYSCALL=n`などで不要なイベントを減らしてください。UARTに出すログは、1文字ごとにこのイベントを2件生みます。記録中は、各スレッドがスタックを余分に使います(QEMUでは最大172バイト)。余裕があるかを`threads`で確かめてください。
+
+データを自分のプログラムから使うには、バックエンドを動かします。Targetへの接続を1本だけ持ち、Targetが再起動するとつなぎ直します。いくつのプログラムから使っても、JSONで答えます。
+
+```sh
+python3 -m zri serve 127.0.0.1 --elf ~/zri-demo/zephyr/zephyr.exe --zephyr ~/zephyrproject/zephyr
+# 別の端末で
+curl http://127.0.0.1:8243/api/metrics
+```
+
+`/api/target`、`/api/boot`、`/api/threads`、`/api/metrics`が、最新のデータを返します。2つの起動結果の比較やトレースの記録を含むすべての要求は、[F08の仕様](docs/features/F08-backend.md)にあります。バックエンドには、同じPCからしかつなげません。Targetは一度に1つのHostしか扱わないので、ほかのコマンドを使う前に`serve`を止めてください。
 
 `python3 -m zri watch 127.0.0.1`を実行すると、1秒ごとにメッセージが表示され、接続を確認できます。接続するコマンドはどれも、Targetから10秒間何も届かないと終了します。この長さは`--timeout`で変えられます。
 

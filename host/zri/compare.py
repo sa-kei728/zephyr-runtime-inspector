@@ -82,6 +82,15 @@ def compare(old: Measurement, new: Measurement, limits: Limits) -> Comparison:
     )
 
 
+def limit(value: str | float) -> Fraction:
+    """Return a limit as the user wrote it, or raise ValueError when it is not a number of at least 0."""
+    # For up to 15 digits, repr() gives the number that the user typed. The float itself only comes close.
+    exact = Fraction(repr(float(value)))
+    if exact < 0:
+        raise ValueError(f"less than 0: {value}")
+    return exact
+
+
 def _by_identity(steps):
     """Key each step by its function, its device, and how many of the same ran before it."""
     seen = Counter()

@@ -1,6 +1,6 @@
 # 全体仕様
 
-実装済みなのは、F01の接続部分、F02の起動時間の分析、F03の保存と比較、F04のスレッド監視、F05のスケジューリング分析、F07の標準のメトリクスです。バックエンド(F08)、ダッシュボード(F09)、履歴(F10)は計画の段階です。実装しながら更新します。
+実装済みなのは、F01の接続部分、F02の起動時間の分析、F03の保存と比較、F04のスレッド監視、F05のスケジューリング分析、F07の標準のメトリクス、F08のバックエンドです。ダッシュボード(F09)と履歴(F10)は計画の段階です。実装しながら更新します。
 
 ## 構成
 
@@ -15,7 +15,7 @@ flowchart LR
   agent -- "TCP/IP" --> collector
 ```
 
-F08からF10で、次の形に広げます(未実装)。
+F08からF10で、次の形に広げます。バックエンドは実装済みで、SQLiteと画面は未実装です。
 
 ```mermaid
 flowchart LR
@@ -59,8 +59,8 @@ FWへの影響を抑えるため、Targetでは集計や整形をしません。
 
 | 環境 | 用途 | 使えないもの |
 |---|---|---|
-| native_sim | F01、F02、F03、F05、F07の開発と自動テスト。F08からF10でも使う予定 | Thread Analyzer(`depends on !ARCH_POSIX`のため)、CPUの負荷(時間が進まないため) |
-| QEMU | F04、F05、F07の開発と自動テスト。F08からF10でも使う予定 | IPv6(QEMUのユーザーモードネットワークの制限) |
+| native_sim | F01、F02、F03、F05、F07、F08の開発と自動テスト。F09とF10でも使う予定 | Thread Analyzer(`depends on !ARCH_POSIX`のため)、CPUの負荷(時間が進まないため) |
+| QEMU | F04、F05、F07、F08の開発と自動テスト。F09とF10でも使う予定 | IPv6(QEMUのユーザーモードネットワークの制限) |
 | 実機 | 性能の計測、F06 | - |
 
 **native_simとQEMUの計測値は、実機の性能を表しません。** 特にnative_simの時間はシミュレーション上のもので、通常のコードを実行しても進みません。この2つは、ツールが正しく動くかを確かめるために使います。
@@ -78,4 +78,4 @@ docs/      文書
 scripts/   開発用スクリプト
 ```
 
-TargetとHostの間のメッセージは、[F01](features/F01-connection.md)、[F02](features/F02-boot-time.md)、[F04](features/F04-thread-monitor.md)、[F05](features/F05-scheduling.md)、[F07](features/F07-standard-metrics.md)で決めています。保存するファイルの形式は[F03](features/F03-compare.md)と[F05](features/F05-scheduling.md)で決めています。
+TargetとHostの間のメッセージは、[F01](features/F01-connection.md)、[F02](features/F02-boot-time.md)、[F04](features/F04-thread-monitor.md)、[F05](features/F05-scheduling.md)、[F07](features/F07-standard-metrics.md)で決めています。バックエンドのAPIは[F08](features/F08-backend.md)で決めています。保存するファイルの形式は[F03](features/F03-compare.md)と[F05](features/F05-scheduling.md)で決めています。
