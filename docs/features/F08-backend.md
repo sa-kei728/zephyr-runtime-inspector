@@ -42,7 +42,7 @@
 | `GET /api/metrics` | 標準のメトリクス。集めていない種類は`collected`が`false`で、必要な設定名を`needs`に入れる |
 | `POST /api/compare` | 2つの保存結果(`old`、`new`)の比較。許容範囲は`limit_percent`と`limit_ms`で変えられる |
 | `POST /api/trace` | `ms`の長さの記録を依頼し、その状態を返す |
-| `GET /api/trace` | 記録の状態。`none`、`requested`、`recording`、`converting`、`ready`、`failed`のどれか |
+| `GET /api/trace` | 記録の状態。`none`、`requested`、`recording`、`converting`、`ready`、`failed`のどれか。今は記録できない場合、理由を`cannot_start`に入れる |
 | `GET /api/trace/file` | 最後の記録を変換した、Perfettoで開けるファイル |
 
 - 本文はJSON。`/api/trace/file`を除き、形式の版番号`format`(今は1)を含める。

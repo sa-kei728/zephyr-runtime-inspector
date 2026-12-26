@@ -190,6 +190,7 @@ class DataTest(ServeTest):
         status, answer = backend.post("trace", {"ms": 100})
         self.assertEqual(status, 404)
         self.assertIn("CONFIG_ZRI_TRACE=y", answer["error"])
+        self.assertEqual(backend.get("trace")[1]["cannot_start"], answer["error"])
 
     def test_what_has_not_arrived_yet(self):
         backend = Backend(self, self.port)
@@ -314,10 +315,12 @@ class TraceTest(ServeTest):
     def test_recording(self):
         backend, client = self.start_with_zephyr()
         self.assertEqual(backend.request("GET", "/api/trace/file")[0], 404)
+        self.assertEqual(backend.get("trace")[1], {"format": 1, "state": "none", "cannot_start": None})
         status, trace = backend.post("trace", {"ms": 300})
         self.assertEqual((status, trace["state"], trace["ms"]), (200, "requested", 300))
         self.assertEqual(backend.get("target")[1]["state"], "recording")
-        self.assertEqual(backend.post("trace", {"ms": 300})[0], 409)
+        status, answer = backend.post("trace", {"ms": 300})
+        self.assertEqual((status, answer["error"]), (409, trace["cannot_start"]))
 
         client.sendall(BEAT)
         self.assertEqual(client.recv(100), b"trace 300\n")
@@ -378,6 +381,7 @@ class TraceTest(ServeTest):
         status, answer = backend.post("trace", {"ms": 100})
         self.assertEqual(status, 409)
         self.assertIn("--zephyr", answer["error"])
+        self.assertEqual(backend.get("trace")[1]["cannot_start"], answer["error"])
         client.close()
         backend.process.kill()
 

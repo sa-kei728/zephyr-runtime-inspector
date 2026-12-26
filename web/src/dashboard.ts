@@ -1,7 +1,7 @@
 // What the page knows, and how each answer of zri serve changes it.
 
 import { useEffect, useState } from "react";
-import { ask, type Answer, type Answers, type Metrics, type Target, type Threads } from "./api.ts";
+import { ask, get, type Answer, type Answers, type Metrics, type Target, type Threads } from "./api.ts";
 import { addSample, valuesOf, type Sample } from "./history.ts";
 
 const INTERVAL_MS = 1000;
@@ -58,27 +58,53 @@ export function isLive({ backend, target }: Dashboard): boolean {
   return backend === "answering" && target?.state === "connected";
 }
 
-/** Ask zri serve every second, as long as the page is open. */
+/** Ask again every second, until the returned function is called. */
+function poll<Data>(ask: (signal: AbortSignal) => Promise<Data>, take: (data: Data) => void, fail: () => void) {
+  const closed = new AbortController();
+  let timer: number | undefined;
+  const next = async () => {
+    const started = Date.now();
+    try {
+      const data = await ask(AbortSignal.any([closed.signal, AbortSignal.timeout(TIMEOUT_MS)]));
+      if (!closed.signal.aborted) take(data);
+    } catch {
+      if (!closed.signal.aborted) fail();
+    }
+    if (!closed.signal.aborted) timer = window.setTimeout(next, INTERVAL_MS - (Date.now() - started));
+  };
+  void next();
+  return () => {
+    closed.abort();
+    window.clearTimeout(timer);
+  };
+}
+
+/** Follow the target as long as the page is open. */
 export function useDashboard(): Dashboard {
   const [dashboard, setDashboard] = useState(START);
-  useEffect(() => {
-    const closed = new AbortController();
-    let timer: number | undefined;
-    const poll = async () => {
-      const started = Date.now();
-      try {
-        const answers = await ask(AbortSignal.any([closed.signal, AbortSignal.timeout(TIMEOUT_MS)]));
-        if (!closed.signal.aborted) setDashboard((before) => receive(before, answers, Date.now()));
-      } catch {
-        if (!closed.signal.aborted) setDashboard(hearNothing);
-      }
-      if (!closed.signal.aborted) timer = window.setTimeout(poll, INTERVAL_MS - (Date.now() - started));
-    };
-    void poll();
-    return () => {
-      closed.abort();
-      window.clearTimeout(timer);
-    };
-  }, []);
+  useEffect(
+    () =>
+      poll(
+        ask,
+        (answers) => setDashboard((before) => receive(before, answers, Date.now())),
+        () => setDashboard(hearNothing),
+      ),
+    [],
+  );
   return dashboard;
+}
+
+/** Follow what only one screen shows. While zri serve does not answer, the last answer stays. */
+export function useAnswer<Data>(name: string): Answer<Data> {
+  const [answer, setAnswer] = useState<Answer<Data>>(NOTHING_YET);
+  useEffect(
+    () =>
+      poll(
+        (signal) => get<Data>(name, signal),
+        setAnswer,
+        () => {},
+      ),
+    [name],
+  );
+  return answer;
 }

@@ -1,6 +1,6 @@
 // Answers of zri serve for the tests.
 
-import type { Answers, Metrics, Target, Threads } from "./api.ts";
+import type { Answers, Boot, Comparison, Metrics, Target, Threads } from "./api.ts";
 
 export const NOON = Date.parse("2026-12-26T12:00:00Z");
 
@@ -68,3 +68,37 @@ export function answers(seconds: number, load = 10, target: Partial<Target> = {}
     metrics: { data: { ...METRICS, updated, sources: { ...METRICS.sources, cpu } }, missing: null },
   };
 }
+
+const ORIGIN = { time: at(0), fw: "1.2.3", board: "frdm_mcxn947", zephyr: "4.5.1" };
+
+export const BOOT: Boot = {
+  ...ORIGIN,
+  lost: 0,
+  main_ms: 10,
+  ready_ms: null,
+  counted_from_step: 2,
+  steps: [
+    { level: "PRE_KERNEL_1", function: "uart_init", device: "uart@40", ms: null, result: 0 },
+    { level: "POST_KERNEL", function: "fast_init", device: null, ms: 1, result: 0 },
+    { level: "POST_KERNEL", function: "slow_init", device: null, ms: 5, result: -5 },
+  ],
+  result: { format: 1 },
+};
+
+export const COMPARISON: Comparison = {
+  old: ORIGIN,
+  new: { ...ORIGIN, fw: "1.3.0" },
+  warnings: [],
+  worse: false,
+  no_longer_ready: false,
+  reached: [
+    { name: "main()", old_ms: 10, new_ms: 10, increase_ms: 0, slower: false },
+    { name: "ready", old_ms: null, new_ms: 20, increase_ms: null, slower: false },
+  ],
+  changed: [],
+  not_comparable: [],
+  same_time: 3,
+  added: [],
+  removed: [],
+  results: [],
+};

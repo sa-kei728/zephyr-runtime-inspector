@@ -203,20 +203,26 @@ class Backend:
                 )
             )
 
+    def why_not_record(self, snapshot: Snapshot) -> str | None:
+        """Return why a trace cannot be recorded now, or None when it can."""
+        if self._zephyr is None:
+            return "start zri serve with --zephyr, or with ZEPHYR_BASE set, to record a trace"
+        if not snapshot.is_connected:
+            return "there is no connection to the Target"
+        try:
+            self._zephyr.check_version(snapshot.reports.hello.zephyr)
+        except ZephyrTreeError as error:
+            return str(error)
+        if snapshot.recording and snapshot.recording.is_going_on:
+            return "another trace is not finished yet"
+        return None
+
     def record(self, ms: int) -> None:
         """Ask for a trace. The request goes out after the next message of the Target."""
 
         def change(snapshot):
-            if not snapshot.is_connected:
-                raise CannotRecord("there is no connection to the Target")
-            if self._zephyr is None:
-                raise CannotRecord("start zri serve with --zephyr, or with ZEPHYR_BASE set, to record a trace")
-            if snapshot.recording and snapshot.recording.is_going_on:
-                raise CannotRecord("another trace is not finished yet")
-            try:
-                self._zephyr.check_version(snapshot.reports.hello.zephyr)
-            except ZephyrTreeError as error:
-                raise CannotRecord(str(error)) from error
+            if reason := self.why_not_record(snapshot):
+                raise CannotRecord(reason)
             return replace(snapshot, recording=Recording("requested", ms))
 
         self._update(change)

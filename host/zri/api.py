@@ -12,6 +12,7 @@ from .result_file import ResultFileError, from_json, to_json
 from .threads import compare_samples
 
 LONGEST_TRACE_MS = 600_000
+TRACE_OPTION = "CONFIG_ZRI_TRACE=y"
 
 
 class ApiError(Exception):
@@ -95,11 +96,14 @@ def metrics(backend: Backend) -> dict:
 
 
 def trace(backend: Backend) -> dict:
-    recording = backend.snapshot.recording
+    now = backend.snapshot
+    recording = now.recording
+    reason = _lacks(TRACE_OPTION) if _cannot_trace(now) else backend.why_not_record(now)
     if recording is None:
-        return {"state": "none"}
+        return {"state": "none", "cannot_start": reason}
     return {
         "state": recording.state,
+        "cannot_start": reason,
         "ms": recording.ms,
         "events": recording.events,
         "lost": recording.lost,
@@ -118,9 +122,8 @@ def start_trace(backend: Backend, request: object) -> dict:
     ms = _object(request).get("ms")
     if type(ms) is not int or ms not in range(1, LONGEST_TRACE_MS + 1):
         raise ApiError(HTTPStatus.BAD_REQUEST, f"ms must be a whole number from 1 to {LONGEST_TRACE_MS}")
-    reports = backend.snapshot.reports
-    if reports and reports.hello.trace_buffer is None:
-        raise ApiError(HTTPStatus.NOT_FOUND, _lacks("CONFIG_ZRI_TRACE=y"))
+    if _cannot_trace(backend.snapshot):
+        raise ApiError(HTTPStatus.NOT_FOUND, _lacks(TRACE_OPTION))
     try:
         backend.record(ms)
     except CannotRecord as error:
@@ -183,6 +186,10 @@ def _reported(snapshot: Snapshot, kind: str, option: str) -> tuple[Reports, obje
     if reports and reports.beat:
         raise ApiError(HTTPStatus.NOT_FOUND, _lacks(option))
     raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, snapshot.error or "the Target has not sent this yet")
+
+
+def _cannot_trace(snapshot):
+    return snapshot.reports is not None and snapshot.reports.hello.trace_buffer is None
 
 
 def _lacks(option):

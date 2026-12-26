@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
 import { isLive, useDashboard, type Dashboard } from "./dashboard.ts";
 import { clock, uptime } from "./format.ts";
+import { BootScreen } from "./boot.tsx";
+import { isSimulator } from "./simulator.ts";
+import { TraceScreen } from "./trace.tsx";
 import { MetricsScreen, Overview, ThreadsScreen } from "./screens.tsx";
 
+// Old values of the target are dimmed on the screens that show those of now.
 const SCREENS = [
-  { path: "#/", name: "Overview", Screen: Overview },
-  { path: "#/metrics", name: "Metrics", Screen: MetricsScreen },
-  { path: "#/threads", name: "Threads", Screen: ThreadsScreen },
+  { path: "#/", name: "Overview", Screen: Overview, showsNow: true },
+  { path: "#/metrics", name: "Metrics", Screen: MetricsScreen, showsNow: true },
+  { path: "#/threads", name: "Threads", Screen: ThreadsScreen, showsNow: true },
+  { path: "#/boot", name: "Boot", Screen: BootScreen, showsNow: false },
+  { path: "#/trace", name: "Trace", Screen: TraceScreen, showsNow: false },
 ] as const;
 
 export function App() {
@@ -15,7 +21,7 @@ export function App() {
 
 export function Page({ dashboard }: { dashboard: Dashboard }) {
   const path = usePath();
-  const { Screen } = SCREENS.find((screen) => screen.path === path) ?? SCREENS[0];
+  const { Screen, showsNow } = SCREENS.find((screen) => screen.path === path) ?? SCREENS[0];
   const { target } = dashboard;
   const firmware = target?.firmware;
   return (
@@ -45,16 +51,12 @@ export function Page({ dashboard }: { dashboard: Dashboard }) {
           </p>
         )}
         <Staleness dashboard={dashboard} />
-        <div className={isLive(dashboard) ? undefined : "stale"}>
+        <div className={showsNow && !isLive(dashboard) ? "stale" : undefined}>
           <Screen dashboard={dashboard} />
         </div>
       </main>
     </>
   );
-}
-
-export function isSimulator(board: string): boolean {
-  return /^(native_sim|qemu_)/.test(board);
 }
 
 function Status({ dashboard: { backend, target } }: { dashboard: Dashboard }) {
@@ -86,7 +88,7 @@ function Staleness({ dashboard }: { dashboard: Dashboard }) {
         ? "The target sends nothing while it records a trace."
         : `No connection to the target: ${target?.error ?? "not connected yet"}`;
   return (
-    <p className="stale-note">
+    <p className={backend === "answering" && target?.state === "recording" ? "stale-note expected" : "stale-note"}>
       {reason} {target?.updated && `The values below are from ${clock(target.updated)}.`}
     </p>
   );
