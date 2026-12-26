@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { isLive, useDashboard, type Dashboard } from "./dashboard.ts";
-import { clock, uptime } from "./format.ts";
+import { clock } from "./format.ts";
 import { BootScreen } from "./boot.tsx";
 import { isSimulator } from "./simulator.ts";
 import { HistoryScreen } from "./past.tsx";
+import { TargetLine } from "./target.tsx";
 import { TraceScreen } from "./trace.tsx";
 import { MetricsScreen, Overview, ThreadsScreen } from "./screens.tsx";
 
@@ -45,16 +46,11 @@ export function Page({ dashboard }: { dashboard: Dashboard }) {
         </p>
       )}
       <main>
-        {target && (
-          <p className="firmware">
-            {firmware ? `Firmware ${firmware.fw} on ${firmware.board}, Zephyr ${firmware.zephyr}` : "No firmware yet"} at{" "}
-            {target.address}
-            {target.uptime_ms !== null && `, running for ${uptime(target.uptime_ms)}`}
-          </p>
-        )}
+        {target && <TargetLine target={target} />}
         <Staleness dashboard={dashboard} />
-        <div className={showsNow && !isLive(dashboard) ? "stale" : undefined}>
-          <Screen dashboard={dashboard} />
+        <div className={showsNow && !isLive(dashboard) && target?.address ? "stale" : undefined}>
+          {/* A new key, so that a screen keeps nothing of the target before. */}
+          <Screen key={dashboard.changes} dashboard={dashboard} />
         </div>
       </main>
     </>
@@ -71,6 +67,7 @@ function Status({ dashboard: { backend, target } }: { dashboard: Dashboard }) {
             connected: ["good", "Connected"],
             recording: ["neutral", "Recording a trace"],
             disconnected: ["critical", "Disconnected"],
+            no_target: ["neutral", "No target"],
           }[target.state];
   return (
     <span className={`badge ${kind}`} role="status">
@@ -82,7 +79,7 @@ function Status({ dashboard: { backend, target } }: { dashboard: Dashboard }) {
 /** Say so when the values on the page are not those of now, and why. */
 function Staleness({ dashboard }: { dashboard: Dashboard }) {
   const { backend, target } = dashboard;
-  if (isLive(dashboard) || backend === "starting") return null;
+  if (isLive(dashboard) || backend === "starting" || (backend === "answering" && !target?.address)) return null;
   const reason =
     backend === "silent"
       ? "zri serve does not answer. Check that it is still running."

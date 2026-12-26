@@ -1,7 +1,8 @@
-"""Runs zri serve with a Target that the browser tests can stop and start.
+"""Runs zri serve with a Target that the browser tests can stop and start, and with another one to change to.
 
-Prints the port of zri serve, and then reads one command per line:
-"stop", "start", or "rebuild", which replaces the ELF file with that of another build.
+With "no-target" as argument, zri serve is told of neither.
+Prints the ports of zri serve and of the Targets, and then reads one command per line:
+"stop" or "start" for the first Target, or "rebuild", which replaces the ELF file with that of another build.
 Ends when its input ends, so that nothing stays behind when a test is aborted.
 """
 
@@ -33,7 +34,7 @@ INTERVAL_S = 0.5
 CYCLES_PER_LOOK = 1_000_000
 
 
-def looks():
+def looks(worker):
     """Give what the Target sends, look by look. The CPU load goes up and down."""
     started = time.monotonic()
     busy = 0
@@ -46,7 +47,7 @@ def looks():
             sample(
                 cycles,
                 thread("idle", cycles - busy, id=0x10, prio=15, stack=320, used=152),
-                thread("worker", busy, id=0x20, prio=5, stack=1000, used=900),
+                thread(worker, busy, id=0x20, prio=5, stack=1000, used=900),
                 thread("<b>odd</b>", 0, id=0x30, prio=-2, stack=2048, used=None),
             )
             + look(
@@ -79,7 +80,10 @@ def write_old_run(file):
 
 
 class Target:
-    def __init__(self):
+    def __init__(self, fw, worker):
+        hello = HELLO_WITH_TRACE.replace(b"qemu_cortex_m3", b"qemu_x86").replace(b"0.1.0", fw)
+        self.boot = boot_messages(hello=hello)
+        self.worker = worker
         with socket.create_server(("127.0.0.1", 0)) as server:
             self.port = server.getsockname()[1]
         self.server = None
@@ -97,10 +101,10 @@ class Target:
         self.thread.join()
 
     def _run(self, server, stopped):
-        messages = looks()
+        messages = looks(self.worker)
         while not stopped.is_set():
             with contextlib.suppress(OSError), server.accept()[0] as client:
-                client.sendall(boot_messages(hello=HELLO_WITH_TRACE.replace(b"qemu_cortex_m3", b"qemu_x86")))
+                client.sendall(self.boot)
                 while not stopped.wait(INTERVAL_S):
                     client.sendall(next(messages))
                     if select.select([client], [], [], 0)[0]:
@@ -110,8 +114,10 @@ class Target:
 
 
 def main():
-    target = Target()
+    target, other = Target(b"0.1.0", "worker"), Target(b"0.2.0", "other_worker")
     target.start()
+    other.start()
+    chosen = () if "no-target" in sys.argv else ("127.0.0.1", "--port", str(target.port))
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder, "zephyr.elf")
         symbols = ("spi_init", 8961, FUNC, 1), ("demo_heap", 0x1000, OBJECT, 1)
@@ -119,13 +125,14 @@ def main():
         file = Path(folder, "history.sqlite")
         write_old_run(file)
         backend = start_zri(
-            "serve", "127.0.0.1", "--port", str(target.port), "--http-port", "0",
+            "serve", *chosen, "--http-port", "0",
             "--elf", path, "--zephyr", make_tree(Path(folder, "zephyr")),
             "--history", file,
         )  # fmt: skip
         try:
             greeting = backend.stdout.readline()
-            print(json.dumps({"port": int(greeting.split(":")[2].split("/")[0])}), flush=True)
+            port = int(greeting.split(":")[2].split("/")[0])
+            print(json.dumps({"port": port, "target": target.port, "other": other.port}), flush=True)
             commands = {
                 "stop": target.stop,
                 "start": target.start,

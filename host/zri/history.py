@@ -6,6 +6,7 @@ import os
 import sqlite3
 import statistics
 import sys
+import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -121,7 +122,7 @@ def default_file() -> Path:
 
 
 class History:
-    """Writes to the file, for one Target at a time. Only the thread that talks to the Target may use it.
+    """Writes to the file, for one Target at a time. The thread that talks to the Target holds the lock while it does.
 
     What goes wrong while writing is kept in error, and does not stop that thread.
     """
@@ -130,6 +131,7 @@ class History:
         self.file = file.absolute()
         self.limit = limit  # bytes
         self.error = None
+        self.lock = threading.Lock()
         self.run = None  # ID of the run that goes on now
         self._origin = None
         self._is_first_beat = False
@@ -185,6 +187,10 @@ class History:
         self._origin = origin
         self._is_first_beat = True
         self._unsaved = []
+
+    def left(self) -> None:
+        """The run does not go on, unless the same Target comes back."""
+        self.run = None
 
     def interrupted(self, reason: str) -> None:
         """Looks are missing from now until the next one."""

@@ -8,15 +8,14 @@ import os
 import shutil
 import signal
 import sys
-import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
 from .api import LONGEST_TRACE_MS
-from .backend import Backend, read_names
+from .backend import Backend, Settings, read_names
 from .boot import report
 from .compare import Limits, compare, limit, render, warnings
-from .connection import open_target, request_trace
+from .connection import DEFAULT_PORT, open_target, request_trace
 from .elf import ElfError, OtherBuild, check_build, function_names, variable_names
 from .history import History, HistoryError, default_file
 from .intervals import ThreadChoiceError, analyze, render as render_intervals
@@ -232,19 +231,16 @@ def serve(args):
     has_zephyr = args.zephyr or os.environ.get("ZEPHYR_BASE")
     zephyr = zephyr_tree(args) if has_zephyr else None
     history = None if args.no_history else History(args.history, args.history_limit * 10**6)
-    backend = Backend(args.host, args.port, args.timeout, args.elf, zephyr, history)
+    # Without the data of the Target after a bug, do not go on with what gets old.
+    backend = Backend(Settings(args.timeout, args.elf, zephyr, history), lambda: server.shutdown())
     with Server(args.http_port, backend, read_pages(PAGES)) as server:
         print(f"serving http://{server.server_name}:{server.server_port}/ until Ctrl+C", flush=True)
         if history:
             print(f"keeping the history in {history.file}, up to {args.history_limit} MB", flush=True)
-
-        def stay_connected():
-            try:
-                backend.run()
-            finally:  # only after a bug, because it never returns. Do not go on with data that gets old
-                server.shutdown()
-
-        threading.Thread(target=stay_connected, daemon=True).start()
+        if args.host:
+            backend.choose(args.host, args.port)
+        else:
+            print("no target yet. Choose one on the page", flush=True)
         server.serve_forever()
         return 1
 
@@ -271,13 +267,15 @@ def seconds(text):
 
 
 def main():
-    target = argparse.ArgumentParser(add_help=False)
-    target.add_argument("host", help="address of the Target")
-    target.add_argument("--port", type=tcp_port, default=4243, help="default: %(default)s")
-    target.add_argument(
+    connection = argparse.ArgumentParser(add_help=False)
+    connection.add_argument("--port", type=tcp_port, default=DEFAULT_PORT, help="default: %(default)s")
+    connection.add_argument(
         "--timeout", type=seconds, default=10.0, metavar="S",
         help="give up when the Target is silent for S seconds (default: %(default)g)",
     )  # fmt: skip
+
+    target = argparse.ArgumentParser(add_help=False, parents=[connection])
+    target.add_argument("host", help="address of the Target")
 
     zephyr = argparse.ArgumentParser(add_help=False)
     zephyr.add_argument(
@@ -325,8 +323,9 @@ def main():
     trace_parser.set_defaults(run=trace)
 
     serve_parser = commands.add_parser(
-        "serve", parents=[target, zephyr], help="stay connected, and show the data in a browser on this computer"
+        "serve", parents=[connection, zephyr], help="stay connected, and show the data in a browser on this computer"
     )
+    serve_parser.add_argument("host", nargs="?", help="address of the Target. Without it, choose one on the page")
     serve_parser.add_argument("--elf", type=Path, metavar="FILE", help="show names from this firmware file")
     serve_parser.add_argument(
         "--http-port", type=tcp_port, default=8243, metavar="N", help="0 takes any free port (default: %(default)s)"

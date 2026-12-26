@@ -1,5 +1,7 @@
 """Keeps one connection to a Target, and what the Target has reported, for any number of readers."""
 
+import contextlib
+import socket
 import tempfile
 import threading
 import time
@@ -85,6 +87,7 @@ class Recording:
 
 @dataclass(frozen=True)
 class Snapshot:
+    address: str | None = None  # None: no Target has been chosen
     is_connected: bool = False
     error: str | None = None  # why there is no connection
     elf_error: str | None = None
@@ -97,20 +100,92 @@ class CannotRecord(Exception):
     """There is no recording at this time."""
 
 
-class Backend:
-    """Only run() talks to the Target. The other threads read snapshots, which never change."""
+@dataclass(frozen=True)
+class Settings:
+    """What stays the same for every Target."""
 
-    def __init__(self, host: str, port: int, timeout: float, elf: Path | None, zephyr: ZephyrTree | None,
-                 history: History | None = None):  # fmt: skip
-        self.address = f"{host}:{port}"
-        self._target = host, port, timeout
-        self._timeout = timeout
-        self._elf = elf
-        self._zephyr = zephyr
-        self.history = history
+    timeout: float
+    elf: Path | None
+    zephyr: ZephyrTree | None
+    history: History | None
+
+    def why_not_record(self, snapshot: Snapshot) -> str | None:
+        """Return why a trace cannot be recorded now, or None when it can."""
+        if self.zephyr is None:
+            return "start zri serve with --zephyr, or with ZEPHYR_BASE set, to record a trace"
+        if not snapshot.is_connected:
+            return "there is no connection to the Target"
+        try:
+            self.zephyr.check_version(snapshot.reports.hello.zephyr)
+        except ZephyrTreeError as error:
+            return str(error)
+        if snapshot.recording and snapshot.recording.is_going_on:
+            return "another trace is not finished yet"
+        return None
+
+
+class Backend:
+    """Follows the Target that was chosen last. Each has a Link of its own, so that nothing of the one before remains."""
+
+    def __init__(self, settings: Settings, failed: Callable[[], None]):
+        self._settings = settings
+        self._failed = failed  # called after a bug, when the data gets old
         self._lock = threading.Lock()
-        self._snapshot = Snapshot()
+        self._link = None
+
+    @property
+    def snapshot(self) -> Snapshot:
+        link = self._link
+        return link.snapshot if link else Snapshot()
+
+    @property
+    def history(self) -> History | None:
+        return self._settings.history
+
+    def why_not_record(self, snapshot: Snapshot) -> str | None:
+        return self._settings.why_not_record(snapshot)
+
+    def record(self, ms: int) -> None:
+        """Ask for a trace. The request goes out after the next message of the Target."""
+        if link := self._link:
+            link.record(ms)
+        else:
+            raise CannotRecord("no Target has been chosen")
+
+    def choose(self, host: str, port: int) -> None:
+        """Leave the Target of now for this one. Does not wait for the connection."""
+        with self._lock:
+            before = self._link
+            if before and before.target == (host, port):
+                return
+            link = Link(host, port, self._settings, before.leave() if before else None)
+            self._link = link
+
+        def follow():
+            try:
+                link.run()
+            finally:
+                if not link.is_left:
+                    self._failed()
+
+        threading.Thread(target=follow, daemon=True).start()
+
+
+class Link:
+    """Follows one Target. Only run() talks to it. The other threads read snapshots, which never change."""
+
+    def __init__(self, host: str, port: int, settings: Settings, recording: Recording | None):
+        self.target = host, port
+        self._timeout = settings.timeout
+        self._elf = settings.elf
+        self._zephyr = settings.zephyr
+        self._history = settings.history
+        self._settings = settings
+        self._lock = threading.Lock()
+        self._snapshot = Snapshot(address=f"{host}:{port}", recording=recording)
         self._last_beat = None  # of any connection, with the time.monotonic() when it came
+        self._connection = None
+        self._left = threading.Event()
 
     @property
     def snapshot(self) -> Snapshot:
@@ -120,18 +195,49 @@ class Backend:
         with self._lock:
             self._snapshot = change(self._snapshot)
 
+    @property
+    def is_left(self) -> bool:
+        return self._left.is_set()
+
+    def leave(self) -> Recording | None:
+        """End the connection, and let run() return. Return the recording that this ended."""
+        with self._lock:
+            self._left.set()
+            recording = self._snapshot.recording
+            if self._connection:
+                with contextlib.suppress(OSError):  # when it has ended already
+                    self._connection.shutdown(socket.SHUT_RDWR)  # wakes up run()
+        if recording and recording.is_going_on:
+            return replace(recording, state="failed", error="another target was chosen before the trace was finished")
+        return None
+
+    def _opened(self, connection):
+        with self._lock:
+            self._connection = connection
+            if self.is_left:
+                raise ConnectionError("another target was chosen")
+
+    def _keep(self, change: Callable[[History], None]):
+        """Write to the history, unless there is none, or it belongs to the next Target already."""
+        if self._history:
+            with self._history.lock:
+                if not self.is_left:
+                    change(self._history)
+
     def run(self) -> None:
-        """Stay connected to the Target. Never returns."""
-        while True:
+        """Stay connected to the Target until leave()."""
+        self._keep(lambda history: history.left())
+        while not self.is_left:
             try:
-                with open_target(*self._target) as (hello, messages, connection):
+                with open_target(*self.target, self._timeout, self._opened) as (hello, messages, connection):
                     self._connected(hello)
                     for message, records in messages:
                         self._received(message, records, connection)
                         self._send_request(connection)
             except (OSError, ProtocolError) as error:
-                self._disconnected(str(error))
-            time.sleep(RETRY_S)
+                if not self.is_left:
+                    self._disconnected(str(error))
+            self._left.wait(RETRY_S)
 
     def _connected(self, hello):
         names, elf_error = NO_NAMES, None
@@ -152,8 +258,7 @@ class Backend:
             )  # fmt: skip
 
         self._update(change)
-        if self.history:
-            self.history.connected(Origin(self.address, hello))
+        self._keep(lambda history: history.connected(Origin(self._snapshot.address, hello)))
         print(f"connected to firmware {hello.fw} on {hello.board}", flush=True)
 
     def _disconnected(self, error):
@@ -182,29 +287,25 @@ class Backend:
         elif isinstance(message, Threads):
             looks = _last_two(self._snapshot.reports.threads, (message, records))
             self._report(time=now, threads=looks, threads_time=now)
-            if self.history:
-                self.history.add("threads", now, thread_values(compare_samples(*looks)))
+            self._keep(lambda history: history.add("threads", now, thread_values(compare_samples(*looks))))
         elif isinstance(message, Metrics):
             looks = _last_two(self._snapshot.reports.metrics, (message, records))
             self._report(time=now, metrics=looks, metrics_time=now)
-            if self.history:
-                report = compare_looks(*looks, self._snapshot.reports.names.variables)
-                self.history.add("metrics", now, metric_values(report))
+            variables = self._snapshot.reports.names.variables
+            self._keep(lambda history: history.add("metrics", now, metric_values(compare_looks(*looks, variables))))
         elif isinstance(message, Beat):
             restarted = False
             if self._snapshot.reports.beat is None:
                 restarted = self._judge_gap(message)
             self._last_beat = message.uptime_ms, time.monotonic()
             self._report(time=now, beat=message)
-            if self.history:
-                self.history.save(now, message.uptime_ms, restarted)
+            self._keep(lambda history: history.save(now, message.uptime_ms, restarted))
         elif isinstance(message, Trace):
             recording = self._snapshot.recording
             if recording is None or recording.state != "recording":
                 raise ProtocolError("the Target sent a trace that nobody asked for")
             self._report(time=now)
-            if self.history:
-                self.history.interrupted("recording")
+            self._keep(lambda history: history.interrupted("recording"))
             connection.settimeout(self._timeout)
             self._convert(message, records)
 
@@ -227,25 +328,9 @@ class Backend:
         )
         return restarted
 
-    def why_not_record(self, snapshot: Snapshot) -> str | None:
-        """Return why a trace cannot be recorded now, or None when it can."""
-        if self._zephyr is None:
-            return "start zri serve with --zephyr, or with ZEPHYR_BASE set, to record a trace"
-        if not snapshot.is_connected:
-            return "there is no connection to the Target"
-        try:
-            self._zephyr.check_version(snapshot.reports.hello.zephyr)
-        except ZephyrTreeError as error:
-            return str(error)
-        if snapshot.recording and snapshot.recording.is_going_on:
-            return "another trace is not finished yet"
-        return None
-
     def record(self, ms: int) -> None:
-        """Ask for a trace. The request goes out after the next message of the Target."""
-
         def change(snapshot):
-            if reason := self.why_not_record(snapshot):
+            if reason := self._settings.why_not_record(snapshot):
                 raise CannotRecord(reason)
             return replace(snapshot, recording=Recording("requested", ms))
 

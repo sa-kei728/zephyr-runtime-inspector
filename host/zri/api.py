@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import re
 from collections.abc import Mapping
 from datetime import datetime, timezone
 from fractions import Fraction
@@ -9,6 +10,7 @@ from http import HTTPStatus
 
 from .backend import Backend, CannotRecord, Reports, Snapshot
 from .compare import Limits, compare, limit, warnings
+from .connection import DEFAULT_PORT
 from .history import HistoryError, Name, reading
 from .measurement import Measurement
 from .metrics import NEEDS, Group, Load, compare_looks
@@ -17,6 +19,7 @@ from .threads import compare_samples
 
 LONGEST_TRACE_MS = 600_000
 MOST_POINTS = 5000
+HOST = re.compile(r"[^\s:/\x00-\x1f\x7f]{1,253}")
 SQLITE_INT = range(2**63)
 TRACE_OPTION = "CONFIG_ZRI_TRACE=y"
 
@@ -31,7 +34,7 @@ def target(backend: Backend) -> dict:
     now = backend.snapshot
     reports = now.reports
     return {
-        "address": backend.address,
+        "address": now.address,
         "state": _state(now),
         "error": now.error,
         "elf_error": now.elf_error,
@@ -48,6 +51,17 @@ def target(backend: Backend) -> dict:
             for gap in now.gaps
         ],
     }  # fmt: skip
+
+
+def choose_target(backend: Backend, request: object) -> dict:
+    request = _object(request)
+    host, port = request.get("host"), request.get("port", DEFAULT_PORT)
+    if not isinstance(host, str) or not HOST.fullmatch(host):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "host must be a name or an IPv4 address, without the port")
+    if type(port) is not int or port not in range(1, 2**16):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "port must be a whole number from 1 to 65535")
+    backend.choose(host, port)
+    return target(backend)
 
 
 def boot(backend: Backend) -> dict:
@@ -276,6 +290,8 @@ def _whole_number(query, key, default=None):
 
 
 def _state(snapshot):
+    if snapshot.address is None:
+        return "no_target"
     if not snapshot.is_connected:
         return "disconnected"
     recording = snapshot.recording
@@ -291,6 +307,8 @@ def _reported(snapshot: Snapshot, kind: str, option: str) -> tuple[Reports, obje
     # A Target sends all that it reports before its first beat.
     if reports and reports.beat:
         raise ApiError(HTTPStatus.NOT_FOUND, _lacks(option))
+    if snapshot.address is None:
+        raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, "no target has been chosen")
     raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, snapshot.error or "the Target has not sent this yet")
 
 

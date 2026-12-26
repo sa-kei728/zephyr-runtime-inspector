@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Page } from "./App.tsx";
 import type { Target } from "./api.ts";
 import { hearNothing, receive, START, type Dashboard } from "./dashboard.ts";
@@ -9,7 +9,28 @@ import { answers, at, NOON, TARGET, THREADS } from "./samples.ts";
 beforeEach(() => {
   window.location.hash = "";
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+/** Stand in for zri serve. Returns what the page has posted. */
+function answer(status: number, body: object): object[] {
+  const posted: object[] = [];
+  vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
+    if (url !== "/api/target") {
+      return Response.json({ runs: ["192.0.2.1:4243", "192.0.2.9:4243", "192.0.2.1:4243"].map((address) => ({ address })) });
+    }
+    posted.push(JSON.parse(String(options.body)));
+    return Response.json(body, { status });
+  });
+  return posted;
+}
+
+function enter(address: string) {
+  fireEvent.change(screen.getByLabelText("Address of the target"), { target: { value: address } });
+  fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+}
 
 const dashboard = (target: Partial<Target> = {}) => receive(START, answers(0, 10, target), NOON);
 
@@ -45,6 +66,45 @@ test("old values do not look like those of now", () => {
   cleanup();
 
   expect(show(dashboard()).container.querySelector(".stale")).toBeNull();
+});
+
+test("without a target, the page asks for one and shows no fault", async () => {
+  const posted = answer(200, {});
+  const none = answers(0, 0, { address: null, state: "no_target", firmware: null, updated: null, uptime_ms: null });
+  none.threads = none.metrics = { data: null, missing: "no target has been chosen" };
+  const { container } = show(receive(START, none, NOON));
+  screen.getByText("No target");
+  expect(screen.queryByText(/No connection/)).toBeNull();
+  expect(container.querySelector(".stale")).toBeNull();
+  await vi.waitFor(() => expect(container.querySelectorAll("option")).toHaveLength(2)); // each address once
+
+  enter(" 192.0.2.1 ");
+  await vi.waitFor(() => expect(posted).toEqual([{ host: "192.0.2.1" }]));
+});
+
+test("another target can be chosen on every screen", async () => {
+  const posted = answer(400, { error: "port must be a whole number from 1 to 65535" });
+  for (const path of ["#/", "#/metrics", "#/threads", "#/history", "#/boot", "#/trace"]) {
+    show(dashboard(), path);
+    screen.getByRole("button", { name: "Change target" });
+    cleanup();
+  }
+  show(dashboard());
+  expect(screen.queryByLabelText("Address of the target")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Change target" }));
+  enter("192.0.2.1:99999");
+  await screen.findByText(/^Not changed: port must be/);
+  expect(posted).toEqual([{ host: "192.0.2.1", port: 99999 }]);
+
+  for (const wrong of ["192.0.2.1:", "http://192.0.2.1", "a b", "fe80::1"]) {
+    enter(wrong);
+    await screen.findByText(/^Not changed: write a name or an IPv4 address/);
+  }
+  expect(posted).toHaveLength(1);
+
+  answer(200, {});
+  enter("board.local:4244");
+  await vi.waitFor(() => expect(screen.queryByLabelText("Address of the target")).toBeNull()); // closed again
 });
 
 test("the overview warns about what needs attention", () => {

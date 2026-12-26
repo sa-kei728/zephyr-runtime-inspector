@@ -25,6 +25,11 @@ python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zep
 
 Open the address that it prints, `http://127.0.0.1:8243/`. The page is updated every second.
 
+You can also start `serve` without an address, and enter it on the page. The history and the comparison of saved boots work without a target. To look at another target, select **Change target** at the top of any screen:
+
+- All open pages change to it, and forget the values of the target before. Its metrics and threads stay in the [history](#history). Save a trace or a boot that you still need first.
+- `--elf` stays the same. If the other target runs another build, you see addresses instead of names. Then start `serve` again with its file.
+
 | Option | What it is for |
 |---|---|
 | `--elf` | Shows functions, heaps, and slabs by name. Give it `zephyr.elf` from the build that runs on the target. For `native_sim`, that is `zephyr.exe`. With a file from another build, you see addresses instead of wrong names |
@@ -177,7 +182,7 @@ While `serve` runs, your programs can get the same data in JSON, also without th
 curl http://127.0.0.1:8243/api/metrics
 ```
 
-`/api/target`, `/api/boot`, `/api/threads`, and `/api/metrics` return the latest data. The [specification](features/F08-backend.md) (Japanese) lists everything, including how to compare two boots and record a trace. `/api/history` returns [what was saved](features/F10-history.md) (Japanese).
+`/api/target`, `/api/boot`, `/api/threads`, and `/api/metrics` return the latest data. The [specification](features/F08-backend.md) (Japanese) lists everything, including how to change the target, compare two boots, and record a trace. `/api/history` returns [what was saved](features/F10-history.md) (Japanese).
 
 ## When nothing is shown
 

@@ -12,17 +12,20 @@ const [command, ...options] = (process.env.ZRI_PYTHON ?? "python3").split(" ");
 
 interface Backend {
   url: string;
+  target: string; // the address of the first target
+  other: string;
   tell: (command: "stop" | "start" | "rebuild") => Promise<void>;
 }
 
-const test = base.extend<{ backend: Backend }>({
-  backend: async ({ page }, use) => {
-    const process = spawn(command!, [...options, "e2e/backend.py"], {
+const test = base.extend<{ backend: Backend; hasTarget: boolean }>({
+  hasTarget: [true, { option: true }],
+  backend: async ({ page, hasTarget }, use) => {
+    const process = spawn(command!, [...options, "e2e/backend.py", ...(hasTarget ? [] : ["no-target"])], {
       cwd: fileURLToPath(new URL("..", import.meta.url)),
       stdio: ["pipe", "pipe", "inherit"],
     });
     const lines = createInterface({ input: process.stdout })[Symbol.asyncIterator]();
-    const { port } = JSON.parse((await lines.next()).value ?? "");
+    const { port, target, other } = JSON.parse((await lines.next()).value ?? "");
     const url = `http://127.0.0.1:${port}/`;
     // WSL2 takes a moment to open the port to Windows.
     await expect(async () => expect((await fetch(url)).ok).toBe(true)).toPass();
@@ -33,6 +36,8 @@ const test = base.extend<{ backend: Backend }>({
     });
     await use({
       url,
+      target: `127.0.0.1:${target}`,
+      other: `127.0.0.1:${other}`,
       tell: async (text) => {
         process.stdin.write(`${text}\n`);
         await lines.next();
@@ -45,6 +50,13 @@ const test = base.extend<{ backend: Backend }>({
 });
 
 const row = (page: Page, name: string) => page.getByRole("row").filter({ has: page.getByText(name, { exact: true }) });
+
+async function choose(page: Page, address: string) {
+  const change = page.getByRole("button", { name: "Change target" });
+  if (await change.isVisible()) await change.click();
+  await page.getByLabel("Address of the target").fill(address);
+  await page.getByRole("button", { name: "Connect" }).click();
+}
 
 test("F09-1, F09-4: values are updated without a click", async ({ page, backend }) => {
   await page.goto(backend.url);
@@ -170,6 +182,78 @@ test("F11-3, F11-4: what to check when the target or the ELF file is not right",
   await expect(page.getByLabel("Compare it with the running firmware")).toBeDisabled();
   await page.getByRole("link", { name: "Overview" }).click();
   await expect(page.getByText(/Names are not shown.*from another build than the running firmware/)).toBeVisible();
+});
+
+test.describe("without a target", () => {
+  test.use({ hasTarget: false });
+
+  test("F11-1: the history and saved results can be looked at, and a target chosen", async ({ page, backend }) => {
+    await page.goto(`${backend.url}#/history`);
+    await expect(page.getByText("No target", { exact: true })).toBeVisible();
+    const run = page.getByRole("region", { name: "Run", exact: true });
+    await expect(run).toContainText("Firmware 0.0.9 on frdm_mcxn947");
+    await expect(run.locator("figcaption strong").first()).toHaveText("10.0% to 97.0%");
+
+    await page.getByRole("link", { name: "Boot" }).click();
+    const step = { level: "POST_KERNEL", function: "spi_init", device: null, start: 0, end: 12_000, result: 0 };
+    const saved = { format: 1, time: "2026-12-26T00:00:00+00:00", fw: "1.0.0", board: "demo", zephyr: "4.5.1", hz: 12_000_000, lost: 0, main: 120_000, ready: 240_000, steps: [step] }; // prettier-ignore
+    const file = (name: string, content: object) => ({
+      name,
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(content)),
+    });
+    await page.getByLabel("Old result").setInputFiles(file("old.json", saved));
+    await page
+      .getByLabel("New result")
+      .setInputFiles(file("new.json", { ...saved, fw: "1.1.0", steps: [{ ...step, end: 60_000 }] }));
+    await page.getByRole("button", { name: "Compare" }).click();
+    await expect(page.getByRole("region", { name: "Compare" }).getByRole("status")).toHaveText("Slower: spi_init");
+
+    await choose(page, backend.target);
+    await expect(page.getByText("Connected")).toBeVisible();
+    await expect(row(page, "spi_init (spi@40008000)")).toBeVisible();
+  });
+});
+
+test("F11-2: nothing of the target before remains", async ({ page, backend }) => {
+  await page.goto(backend.url);
+  const target = page.getByRole("region", { name: "Target" });
+  await expect(target).toContainText(`Firmware 0.1.0 on qemu_x86, Zephyr 4.5.1 at ${backend.target}`);
+  const line = page.getByTestId("line");
+  await expect(line).toHaveAttribute("d", /^M[^ML]+(L[^ML]+){3,}$/);
+  const points = async () => (await line.getAttribute("d"))!.split("L").length;
+  const before = await points();
+
+  await choose(page, backend.other);
+  await expect(target).toContainText(`Firmware 0.2.0 on qemu_x86, Zephyr 4.5.1 at ${backend.other}`);
+  await expect(page.getByLabel("Address of the target")).toBeHidden();
+  await expect(page.getByText(/^other_worker has used 90\.0%/)).toBeVisible();
+  await expect(page.getByText(/^worker has used/)).toBeHidden();
+  await expect(line).toBeVisible();
+  expect(await points()).toBeLessThan(before);
+  await expect(page.getByText(/The target has started again/)).toBeHidden();
+
+  await page.getByRole("link", { name: "History" }).click();
+  const runs = page.getByRole("region", { name: "Runs" }).getByRole("row");
+  await expect(runs).toHaveCount(4); // with the heading and the old run
+  await expect(runs.nth(1)).toContainText("goes on");
+  await expect(runs.nth(1)).toContainText(backend.other);
+  await expect(runs.nth(2)).not.toContainText("goes on");
+  await expect(runs.nth(2)).toContainText(backend.target);
+});
+
+test("F11-6: the target is changed while a trace is recorded", async ({ page, backend }) => {
+  await page.goto(`${backend.url}#/trace`);
+  await page.getByLabel(/Record for/).fill("20000");
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page.getByText("Recording a trace")).toBeVisible();
+
+  await choose(page, backend.other);
+  await expect(page.getByText(/The last recording failed: another target was chosen/)).toBeVisible();
+  await expect(page.getByText("Connected")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start" })).toBeEnabled();
+  await page.getByRole("link", { name: "Threads" }).click();
+  await expect(row(page, "other_worker")).toBeVisible();
 });
 
 test("F09-3: a target that stops and starts again", async ({ page, backend }) => {

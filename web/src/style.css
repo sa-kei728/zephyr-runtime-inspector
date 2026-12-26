@@ -76,15 +76,23 @@ main {
   background: var(--warning);
 }
 
-.firmware,
+.target > p,
 .note,
 small {
   color: var(--text-secondary);
 }
 
-.firmware,
+.target,
 .stale-note {
   margin: 0 0 16px;
+}
+
+.target p {
+  margin: 0;
+}
+
+.target form {
+  margin-top: 8px;
 }
 
 .stale-note {
@@ -369,10 +377,12 @@ input[type="number"] {
   width: 90px;
 }
 
+input[type="text"],
 input[type="number"],
 input[type="datetime-local"],
 select,
 form button,
+.target button,
 .controls button {
   padding: 4px 12px;
   font: inherit;

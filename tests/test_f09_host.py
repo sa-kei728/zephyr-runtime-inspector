@@ -11,7 +11,7 @@ from host_cli import HOST_DIR
 
 sys.path.insert(0, str(HOST_DIR))
 
-from zri.backend import Backend  # noqa: E402
+from zri.backend import Backend, Settings  # noqa: E402
 from zri.server import Server, read_pages  # noqa: E402
 
 
@@ -32,7 +32,7 @@ class PagesTest(unittest.TestCase):
             path.write_text(text)
 
     def serve(self, folder):
-        backend = Backend("127.0.0.1", 1, 1, None, None)  # not running, so it knows of no Target
+        backend = Backend(Settings(1, None, None, None), lambda: None)  # no Target has been chosen
         server = Server(0, backend, read_pages(folder))
         self.addCleanup(server.server_close)
         threading.Thread(target=server.serve_forever, daemon=True).start()
