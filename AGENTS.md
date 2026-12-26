@@ -4,7 +4,7 @@
 
 ## Project
 
-Zephyr Runtime Inspector measures boot time, compares firmware versions, and monitors Zephyr RTOS targets over TCP/IP. The target side is a Zephyr module in C, and the host side is Python. It also has a guide to existing Zephyr tools.
+Zephyr Runtime Inspector measures boot time, compares firmware versions, and monitors Zephyr RTOS targets over TCP/IP. The target side is a Zephyr module in C, the host side is Python, and the web dashboard is React and TypeScript. It also has a guide to existing Zephyr tools.
 
 ## Start and end of work
 
@@ -17,6 +17,7 @@ Run them on Linux or WSL2.
 
 - Check documents: `python3 scripts/check_docs.py`
 - Test: `python3 -m unittest discover tests`. The target tests need Zephyr in `~/zephyrproject` (or `ZEPHYR_WORKSPACE`); a skipped test has not passed.
+- Dashboard: in `web/`, `npm run check`, `npm test`, `npm run build`, and `npm run e2e`. They need Node.js and also run on Windows. See `web/README.md`.
 
 ## Working rules
 

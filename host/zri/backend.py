@@ -48,6 +48,9 @@ class Reports:
     # The last two looks. Before the first, there is an empty one.
     threads: tuple[Sample, Sample] | None = None
     metrics: tuple[Look, Look] | None = None
+    # When the later look came. Another message may have come after it.
+    threads_time: datetime | None = None
+    metrics_time: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -168,9 +171,11 @@ class Backend:
             )
             self._report(time=now, boot=boot)
         elif isinstance(message, Threads):
-            self._report(time=now, threads=_last_two(self._snapshot.reports.threads, (message, records)))
+            looks = _last_two(self._snapshot.reports.threads, (message, records))
+            self._report(time=now, threads=looks, threads_time=now)
         elif isinstance(message, Metrics):
-            self._report(time=now, metrics=_last_two(self._snapshot.reports.metrics, (message, records)))
+            looks = _last_two(self._snapshot.reports.metrics, (message, records))
+            self._report(time=now, metrics=looks, metrics_time=now)
         elif isinstance(message, Beat):
             if self._snapshot.reports.beat is None:
                 self._judge_gap(message)

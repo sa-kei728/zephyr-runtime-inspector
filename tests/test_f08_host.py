@@ -171,6 +171,15 @@ class DataTest(ServeTest):
         self.assertIn("CONFIG_NET_STATISTICS=y", sources["net"]["needs"])
         self.assertIsNone(sources["heap"]["needs"])
 
+    def test_data_keeps_the_time_when_it_came(self):
+        """A client would otherwise take old values for new ones, because other messages follow."""
+        backend, client = self.start(HELLO + sample(1000, thread("net", 0)) + look(heap()) + BEAT)
+        before = {name: backend.get(name)[1]["updated"] for name in ("threads", "metrics", "target")}
+        client.sendall(sample(2000, thread("net", 0)))
+        backend.wait_for("threads", lambda threads: threads["updated"] > before["threads"])
+        self.assertEqual(backend.get("metrics")[1]["updated"], before["metrics"])
+        self.assertGreater(backend.get("target")[1]["updated"], before["target"])
+
     def test_what_the_firmware_does_not_report(self):
         backend, _ = self.start(HELLO + BEAT)
         for name, option in ("boot", "ZRI_BOOT"), ("threads", "ZRI_THREADS"), ("metrics", "ZRI_METRICS"):

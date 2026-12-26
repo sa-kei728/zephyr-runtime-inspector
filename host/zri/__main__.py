@@ -23,7 +23,7 @@ from .measurement import from_messages
 from .metrics import compare_looks, render as render_metrics
 from .protocol import Beat, Boot, Metrics, ProtocolError, Threads, Trace
 from .result_file import ResultFileError, from_json, to_json
-from .server import Server
+from .server import PAGES, Server, read_pages
 from .threads import compare_samples, thread_table
 from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError
 
@@ -202,7 +202,7 @@ def serve(args):
         read_names(args.elf)  # to find a wrong file at once
     has_zephyr = args.zephyr or os.environ.get("ZEPHYR_BASE")
     backend = Backend(args.host, args.port, args.timeout, args.elf, zephyr_tree(args) if has_zephyr else None)
-    with Server(args.http_port, backend) as server:
+    with Server(args.http_port, backend, read_pages(PAGES)) as server:
         print(f"serving http://{server.server_name}:{server.server_port}/ until Ctrl+C", flush=True)
 
         def stay_connected():
@@ -285,7 +285,7 @@ def main():
     trace_parser.set_defaults(run=trace)
 
     serve_parser = commands.add_parser(
-        "serve", parents=[target, zephyr], help="stay connected, and give the data to programs on this computer over HTTP"
+        "serve", parents=[target, zephyr], help="stay connected, and show the data in a browser on this computer"
     )
     serve_parser.add_argument("--elf", type=Path, metavar="FILE", help="show names from this firmware file")
     serve_parser.add_argument(

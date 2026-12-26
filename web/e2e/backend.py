@@ -1,0 +1,103 @@
+"""Runs zri serve with a Target that the browser tests can stop and start.
+
+Prints the port of zri serve, and then reads one command per line: "stop" or "start".
+Ends when its input ends, so that nothing stays behind when a test is aborted.
+"""
+
+import contextlib
+import json
+import math
+import socket
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
+
+from host_cli import start_zri  # noqa: E402
+from test_f02_host import FUNC, HELLO, boot_messages, elf, line  # noqa: E402
+from test_f04_host import sample, thread  # noqa: E402
+from test_f07_host import OBJECT, heap, look, metric  # noqa: E402
+
+INTERVAL_S = 0.5
+CYCLES_PER_LOOK = 1_000_000
+
+
+def looks():
+    """Give what the Target sends, look by look. The CPU load goes up and down."""
+    started = time.monotonic()
+    busy = 0
+    number = 0
+    while True:
+        load = 0.4 + 0.3 * math.sin(number / 3)
+        cycles = number * CYCLES_PER_LOOK
+        used = 100 + 20 * (number % 5)
+        yield (
+            sample(
+                cycles,
+                thread("idle", cycles - busy, id=0x10, prio=15, stack=320, used=152),
+                thread("worker", busy, id=0x20, prio=5, stack=1000, used=900),
+                thread("<b>odd</b>", 0, id=0x30, prio=-2, stack=2048, used=None),
+            )
+            + look(
+                heap(id=0x1000, allocated=used, free=400 - used, max=200),
+                metric("slab", 0x2000, free=64, allocated=64, max=None),
+                metric("cpu", 0, total=cycles, busy=busy),
+                metric("stats", 0x3000, "sensor", reads=40 + 2 * number, errors=0),
+                sources=["heap", "slab", "cpu", "stats"],
+            )
+            + line({"type": "beat", "seq": number, "uptime_ms": int((time.monotonic() - started) * 1000)})
+        )
+        busy += int(load * CYCLES_PER_LOOK)
+        number += 1
+
+
+class Target:
+    def __init__(self):
+        with socket.create_server(("127.0.0.1", 0)) as server:
+            self.port = server.getsockname()[1]
+        self.server = None
+
+    def start(self):
+        self.server = socket.create_server(("127.0.0.1", self.port))
+        self.running = threading.Event()
+        self.thread = threading.Thread(target=self._run, args=(self.server, self.running), daemon=True)
+        self.thread.start()
+
+    def stop(self):
+        self.running.set()
+        self.server.shutdown(socket.SHUT_RDWR)  # wakes up accept()
+        self.server.close()
+        self.thread.join()
+
+    def _run(self, server, stopped):
+        messages = looks()
+        while not stopped.is_set():
+            with contextlib.suppress(OSError), server.accept()[0] as client:
+                client.sendall(boot_messages(hello=HELLO.replace(b"qemu_cortex_m3", b"qemu_x86")))
+                while not stopped.wait(INTERVAL_S):
+                    client.sendall(next(messages))
+
+
+def main():
+    target = Target()
+    target.start()
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder, "zephyr.elf")
+        path.write_bytes(elf(("spi_init", 8961, FUNC, 1), ("demo_heap", 0x1000, OBJECT, 1)))
+        backend = start_zri("serve", "127.0.0.1", "--port", str(target.port), "--http-port", "0", "--elf", path)
+        try:
+            greeting = backend.stdout.readline()
+            print(json.dumps({"port": int(greeting.split(":")[2].split("/")[0])}), flush=True)
+            for command in sys.stdin:
+                {"stop": target.stop, "start": target.start}[command.strip()]()
+                print("done", flush=True)
+        finally:
+            backend.kill()
+            backend.communicate()
+
+
+if __name__ == "__main__":
+    main()

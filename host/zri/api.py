@@ -60,7 +60,7 @@ def boot(backend: Backend) -> dict:
 def threads(backend: Backend) -> dict:
     reports, looks = _reported(backend.snapshot, "threads", "CONFIG_ZRI_THREADS=y")
     return {
-        "updated": reports.time.isoformat(),
+        "updated": reports.threads_time.isoformat(),
         "lost": looks[1][0].lost,
         "threads": [
             {
@@ -80,7 +80,7 @@ def metrics(backend: Backend) -> dict:
     reports, looks = _reported(backend.snapshot, "metrics", "CONFIG_ZRI_METRICS=y")
     report = compare_looks(*looks, reports.names.variables)
     return {
-        "updated": reports.time.isoformat(),
+        "updated": reports.metrics_time.isoformat(),
         "lost_slabs": report.lost_slabs,
         "heaps_full": report.heaps_full,
         "sources": {

@@ -70,7 +70,7 @@ def read_features(root, problems):
         if state not in STATES:
             problems.append(f"{path.name}: 状態 must be one of {', '.join(STATES)}, found '{state}'")
 
-        tests = re.findall(r"tests/[\w./-]+", fields.get("テスト", ""))
+        tests = re.findall(r"\b(?:tests|web)/[\w./-]+", fields.get("テスト", ""))
         for test in tests:
             if not (root / test).is_file():
                 problems.append(f"{path.name}: test file {test} does not exist")
