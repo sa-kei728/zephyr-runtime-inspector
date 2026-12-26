@@ -3,3 +3,10 @@
 	/delete-property/ zephyr,random-mac-address;
 	nxp,unique-mac;
 };
+
+/* Pin D2 of the Arduino header is high from an early step to the start of main(). */
+/ {
+	zephyr,user {
+		boot-signal-gpios = <&arduino_header ARDUINO_HEADER_R3_D2 GPIO_ACTIVE_HIGH>;
+	};
+};
