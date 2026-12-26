@@ -7,8 +7,8 @@ export interface Gap {
 }
 
 export interface Target {
-  address: string;
-  state: "disconnected" | "connected" | "recording";
+  address: string | null; // null: none has been chosen
+  state: "no_target" | "disconnected" | "connected" | "recording";
   error: string | null;
   elf_error: string | null;
   firmware: { fw: string; board: string; zephyr: string; can_trace: boolean } | null;
@@ -205,11 +205,9 @@ export async function post<Data>(name: string, body: object): Promise<Answer<Dat
 
 /** Ask for everything that the page follows. Throws when zri serve does not answer. */
 export async function ask(signal: AbortSignal): Promise<Answers> {
-  const [target, threads, metrics] = await Promise.all([
-    get<Target>("target", signal),
-    get<Threads>("threads", signal),
-    get<Metrics>("metrics", signal),
-  ]);
+  // First the target, so that its name never stands over values of the one before.
+  const target = await get<Target>("target", signal);
   if (target.data === null) throw new Error(target.missing);
+  const [threads, metrics] = await Promise.all([get<Threads>("threads", signal), get<Metrics>("metrics", signal)]);
   return { target: target.data, threads, metrics };
 }

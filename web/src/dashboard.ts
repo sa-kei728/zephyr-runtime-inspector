@@ -17,6 +17,7 @@ export interface Dashboard {
   metrics: Answer<Metrics>;
   history: readonly Sample[];
   interrupted: boolean; // data may be missing since the last sample
+  changes: number; // how often another target was chosen
 }
 
 const NOTHING_YET = { data: null, missing: "Waiting for the first data." };
@@ -29,10 +30,13 @@ export const START: Dashboard = {
   metrics: NOTHING_YET,
   history: [],
   interrupted: false,
+  changes: 0,
 };
 
-export function receive(before: Dashboard, answers: Answers, now: number): Dashboard {
+export function receive(last: Dashboard, answers: Answers, now: number): Dashboard {
   const { target, threads, metrics } = answers;
+  const isOther = last.target !== null && last.target.address !== target.address;
+  const before = isOther ? { ...START, changes: last.changes + 1 } : last;
   const isFlowing = target.state === "connected";
   const paused = before.answeredAt > 0 && now - before.answeredAt > LONGEST_PAUSE_MS;
   const interrupted = before.interrupted || paused || !isFlowing;
@@ -46,6 +50,7 @@ export function receive(before: Dashboard, answers: Answers, now: number): Dashb
     ...answers,
     history,
     interrupted: history === before.history ? interrupted : !isFlowing,
+    changes: before.changes,
   };
 }
 

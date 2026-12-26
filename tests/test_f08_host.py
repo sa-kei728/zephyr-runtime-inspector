@@ -507,7 +507,7 @@ class AccessTest(ServeTest):
         json_type = {"Content_Type": "application/json"}
         self.assertEqual(self.status(path="/api/nothing"), 404)
         self.assertEqual(self.status(path="/api/target?x=1"), 200)
-        self.assertEqual(self.status("POST", "/api/target", "{}", **json_type), 404)
+        self.assertEqual(self.status("POST", "/api/boot", "{}", **json_type), 404)
         self.assertEqual(self.status("POST", "/api/trace", "{", **json_type), 400)
         self.assertEqual(self.status("POST", "/api/trace", "[" * 100_000, **json_type), 400)
         for size, expected in ("x", 411), ("-1", 413), (str(2**40), 413):

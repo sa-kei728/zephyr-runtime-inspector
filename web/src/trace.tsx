@@ -35,7 +35,8 @@ export function TraceCard({ trace }: { trace: Trace }) {
       {trace.cannot_start && !isGoingOn && <p>Cannot record now: {trace.cannot_start}</p>}
       {refused && <p role="alert">Not started: {refused}</p>}
       <p className="note">
-        The target sends nothing else while it records. Only the last trace is kept, so save it before you start another.
+        The target sends nothing else while it records. Only the last trace is kept, so save it before you start another
+        or change the target.
       </p>
       <div role="status">
         <Progress trace={trace} />

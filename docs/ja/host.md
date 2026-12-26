@@ -25,6 +25,11 @@ python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zep
 
 表示されたアドレス`http://127.0.0.1:8243/`をブラウザーで開きます。画面は1秒ごとに更新されます。
 
+アドレスを付けずに`serve`を起動し、画面で入力することもできます。履歴と、保存した起動結果の比較は、Targetがなくても使えます。別のTargetを見るには、どの画面でも、上にある**Change target**を選びます。
+
+- 開いているすべての画面がそのTargetに変わり、前のTargetの値は消えます。メトリクスとスレッドの状態は[履歴](#履歴)に残ります。必要なトレースと起動結果は、先に保存してください。
+- `--elf`は変わりません。別のビルドのFWなら、名前の代わりにアドレスが表示されます。そのときは、そのFWのファイルを付けて`serve`を起動し直してください。
+
 | オプション | 用途 |
 |---|---|
 | `--elf` | 関数、ヒープ、スラブを名前で表示する。Targetで動いているFWをビルドしたときの`zephyr.elf`を指定する。`native_sim`では`zephyr.exe`を指定する。別のビルドのファイルなら、誤った名前の代わりにアドレスを表示する |
@@ -177,7 +182,7 @@ The longest ended at 791.107 ms. The thread was ready at 791.048 ms, and waited 
 curl http://127.0.0.1:8243/api/metrics
 ```
 
-`/api/target`、`/api/boot`、`/api/threads`、`/api/metrics`が、最新のデータを返します。2つの起動結果の比較やトレースの記録を含むすべての要求は、[F08の仕様](../features/F08-backend.md)にあります。保存した記録は`/api/history`が返します([F10の仕様](../features/F10-history.md))。
+`/api/target`、`/api/boot`、`/api/threads`、`/api/metrics`が、最新のデータを返します。接続先の変更、2つの起動結果の比較、トレースの記録を含むすべての要求は、[F08の仕様](../features/F08-backend.md)にあります。保存した記録は`/api/history`が返します([F10の仕様](../features/F10-history.md))。
 
 ## 何も表示されないとき
 

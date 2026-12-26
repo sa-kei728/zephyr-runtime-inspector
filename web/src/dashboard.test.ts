@@ -72,6 +72,19 @@ describe("the history", () => {
   });
 });
 
+test("nothing of the target before remains", () => {
+  const other = answers(2, 3, { address: "192.0.2.1:4243" });
+  const changed = follow([0, answers(0, 1)], [1, answers(1, 2)], [2, other]);
+  expect(loads(changed)).toEqual(["|3"]);
+  expect(changed.changes).toBe(1);
+
+  const waiting = answers(2, 0, { address: "192.0.2.1:4243", state: "disconnected" });
+  waiting.threads = waiting.metrics = { data: null, missing: "the Target has not sent this yet" };
+  expect(loads(follow([0, answers(0, 1)], [1, answers(1, 2)], [2, waiting], [3, answers(3, 9, other.target)]))).toEqual([
+    "|9",
+  ]);
+});
+
 test("values are live only while the target reports", () => {
   expect(isLive(START)).toBe(false);
   expect(isLive(follow([0, answers(0)]))).toBe(true);
