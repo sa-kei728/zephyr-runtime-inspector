@@ -1,0 +1,5 @@
+/* The board makes up a MAC address at each start, and may then get another IP address. */
+&enet {
+	/delete-property/ zephyr,random-mac-address;
+	nxp,unique-mac;
+};
