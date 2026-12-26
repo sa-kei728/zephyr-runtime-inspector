@@ -13,6 +13,7 @@ export interface Sample {
 export interface Point {
   time: number;
   value: number;
+  extent?: readonly [low: number, high: number]; // when the value is the average of a short time
   startsSegment: boolean;
 }
 

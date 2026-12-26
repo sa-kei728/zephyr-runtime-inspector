@@ -3,6 +3,7 @@ import { isLive, useDashboard, type Dashboard } from "./dashboard.ts";
 import { clock, uptime } from "./format.ts";
 import { BootScreen } from "./boot.tsx";
 import { isSimulator } from "./simulator.ts";
+import { HistoryScreen } from "./past.tsx";
 import { TraceScreen } from "./trace.tsx";
 import { MetricsScreen, Overview, ThreadsScreen } from "./screens.tsx";
 
@@ -11,6 +12,7 @@ const SCREENS = [
   { path: "#/", name: "Overview", Screen: Overview, showsNow: true },
   { path: "#/metrics", name: "Metrics", Screen: MetricsScreen, showsNow: true },
   { path: "#/threads", name: "Threads", Screen: ThreadsScreen, showsNow: true },
+  { path: "#/history", name: "History", Screen: HistoryScreen, showsNow: false },
   { path: "#/boot", name: "Boot", Screen: BootScreen, showsNow: false },
   { path: "#/trace", name: "Trace", Screen: TraceScreen, showsNow: false },
 ] as const;

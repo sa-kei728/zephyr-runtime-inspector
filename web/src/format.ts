@@ -2,6 +2,7 @@ import type { Memory } from "./api.ts";
 
 const NUMBER = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const MOMENT = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeStyle: "medium" });
 const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 export const UNKNOWN = "–";
@@ -33,6 +34,15 @@ export function ms(value: number | null): string {
 /** Local time of day. */
 export function clock(time: number | string): string {
   return TIME.format(new Date(time));
+}
+
+/** Local date and time, such as 2026-12-26 14:05:09. */
+export function moment(time: number | string): string {
+  return MOMENT.format(new Date(time));
+}
+
+export function megabytes(value: number): string {
+  return `${NUMBER.format(Number((value / 1e6).toFixed(1)))} MB`;
 }
 
 export function uptime(ms: number): string {

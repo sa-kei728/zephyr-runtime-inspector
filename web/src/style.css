@@ -42,6 +42,7 @@ h2 {
 
 nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   flex: 1;
 }
@@ -190,6 +191,15 @@ tbody th {
   overflow-wrap: anywhere;
 }
 
+.when {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.past {
+  margin-top: 16px;
+}
+
 .number {
   text-align: right;
   white-space: nowrap;
@@ -269,6 +279,23 @@ svg {
   stroke-linejoin: round;
 }
 
+.band {
+  fill: var(--series);
+  stroke: var(--series);
+  opacity: 0.45;
+}
+
+.selection {
+  fill: var(--series);
+  opacity: 0.2;
+}
+
+.zoomable {
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+}
+
 .dot {
   fill: var(--series);
   stroke: var(--surface);
@@ -277,9 +304,10 @@ svg {
 
 .tooltip {
   position: absolute;
+  width: max-content;
+  max-width: calc(50% - 32px); /* it is always on the wider side */
   margin-left: 12px;
   padding: 4px 8px;
-  white-space: nowrap;
   pointer-events: none;
   color: var(--text-secondary);
   background: var(--surface);
@@ -342,6 +370,8 @@ input[type="number"] {
 }
 
 input[type="number"],
+input[type="datetime-local"],
+select,
 form button,
 .controls button {
   padding: 4px 12px;
@@ -350,6 +380,10 @@ form button,
   background: var(--page);
   border: 1px solid var(--axis);
   border-radius: 6px;
+}
+
+select {
+  max-width: 100%;
 }
 
 button:disabled {

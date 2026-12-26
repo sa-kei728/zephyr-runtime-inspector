@@ -141,6 +141,44 @@ export interface Trace {
   error?: string | null;
 }
 
+// What zri serve has kept. docs/features/F10-history.md describes it.
+
+export interface PastRun {
+  run: number;
+  address: string;
+  fw: string;
+  board: string;
+  zephyr: string;
+  start: string;
+  end: string;
+  goes_on: boolean;
+}
+
+export interface Kept {
+  file: string;
+  size_bytes: number;
+  limit_bytes: number;
+  error: string | null; // why nothing can be saved now
+  runs: PastRun[]; // the latest first
+}
+
+export interface PastValue {
+  source: "threads" | "cpu" | "heap" | "slab" | "stats" | "net";
+  id: string;
+  name: string;
+  field: string;
+}
+
+export interface PastRunDetails extends PastRun {
+  interval_ms: number | null;
+  gaps: { start: string; end: string; reason: string }[];
+  values: PastValue[];
+}
+
+export interface PastPoints {
+  points: { time_ms: number; average: number; low: number; high: number; starts_segment: boolean }[];
+}
+
 export const TRACE_FILE = "/api/trace/file";
 
 async function request<Data>(name: string, options: RequestInit): Promise<Answer<Data>> {

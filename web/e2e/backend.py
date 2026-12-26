@@ -13,6 +13,7 @@ import sys
 import tempfile
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
@@ -23,6 +24,9 @@ from test_f02_host import FUNC, boot_messages, elf, line  # noqa: E402
 from test_f04_host import sample, thread  # noqa: E402
 from test_f07_host import OBJECT, heap, look, metric  # noqa: E402
 from test_f08_host import HELLO_WITH_TRACE, TRACE, TRACE_MESSAGE  # noqa: E402
+
+from zri.history import History, Name, Origin  # noqa: E402
+from zri.protocol import Hello  # noqa: E402
 
 INTERVAL_S = 0.5
 CYCLES_PER_LOOK = 1_000_000
@@ -55,6 +59,22 @@ def looks():
         )
         busy += int(load * CYCLES_PER_LOOK)
         number += 1
+
+
+def write_old_run(file):
+    """Save a day of other firmware, with a load that is high only once, and an hour without data."""
+    history = History(file, 10**9)
+    history.connected(Origin("192.0.2.1:4243", Hello("0.0.9", "frdm_mcxn947", "4.5.1", None)))
+    start = datetime.now(timezone.utc) - timedelta(days=2)
+    load, reads = Name("cpu", "0", "0", "percent"), Name("stats", "0x9999", "sensor", "reads")
+    for minute in range(24 * 60):
+        if minute // 60 == 12:
+            history.interrupted("disconnected")
+            continue
+        time = start + timedelta(minutes=minute)
+        history.add("metrics", time, {load: 97 if minute == 300 else 10 + minute % 5, reads: minute * 3})
+        history.save(time, minute * 60_000, None if minute == 0 else False)
+    history._db.close()
 
 
 class Target:
@@ -94,9 +114,12 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder, "zephyr.elf")
         path.write_bytes(elf(("spi_init", 8961, FUNC, 1), ("demo_heap", 0x1000, OBJECT, 1)))
+        file = Path(folder, "history.sqlite")
+        write_old_run(file)
         backend = start_zri(
             "serve", "127.0.0.1", "--port", str(target.port), "--http-port", "0",
             "--elf", path, "--zephyr", make_tree(Path(folder, "zephyr")),
+            "--history", file,
         )  # fmt: skip
         try:
             greeting = backend.stdout.readline()
