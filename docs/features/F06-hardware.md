@@ -20,7 +20,7 @@
 
 `target/app/boards/`の2つのファイルに書く。ボード名を指定してビルドすれば自動で使われる。
 
-- IPアドレスはルーターからDHCPで受け取り、コンソールに表示する。
+- 固定のIPアドレス`192.168.10.2`(ネットマスク255.255.255.0)で始める。ルーターからDHCPでアドレスを受け取れたら、そちらに切り替える。どちらもコンソールに表示する([D-029](../decisions.md))。
 - `main()`は、アドレスが決まるのを待たずに始まる。待つと、その時間が起動時間に混ざるため。
 - MACアドレスは、チップ固有の番号から作る。ボードの既定では起動のたびに変わり、IPアドレスも変わることがある。
 
@@ -54,12 +54,12 @@ Zephyr v4.5.1のソースとボードの資料から読み取ったもので、�
 
 | 入れた機能 | ROM(バイト) | RAM(バイト) | ROMの増加 | RAMの増加 |
 |---|---|---|---|---|
-| なし | 109,544 | 35,496 | - | - |
-| Agent | 112,276 | 37,696 | 2,732 | 2,200 |
-| Agentと起動記録 | 115,528 | 39,680 | 5,984 | 4,184 |
-| Agentとスレッド監視 | 113,996 | 40,248 | 4,452 | 4,752 |
-| Agentとトレース | 133,032 | 54,848 | 23,488 | 19,352 |
-| すべて | 135,292 | 58,136 | 25,748 | 22,640 |
+| なし | 110,572 | 35,496 | - | - |
+| Agent | 113,072 | 37,696 | 2,500 | 2,200 |
+| Agentと起動記録 | 116,324 | 39,680 | 5,752 | 4,184 |
+| Agentとスレッド監視 | 114,792 | 40,248 | 4,220 | 4,752 |
+| Agentとトレース | 133,972 | 54,848 | 23,400 | 19,352 |
+| すべて | 136,228 | 58,136 | 25,656 | 22,640 |
 
 - 「なし」にも、ネットワーク、DHCP、ログ、起動の信号が入っている。これらを使っていないアプリに加えると、増加はもっと大きい。
 - トレースのRAMのうち16,384バイトは、記録用のバッファ(`CONFIG_ZRI_TRACE_BUFFER_SIZE`)。
@@ -89,7 +89,27 @@ Zephyr v4.5.1のソースとボードの資料から読み取ったもので、�
    mkdir -p tmp && cp ~/zri-frdm/zephyr/zephyr.bin tmp/
    ```
 
-2. **つなぐ。** USB Type-CのJ17をPCに、LANケーブルをルーターにつなぐ。J17は、電源、書き込み、コンソールを兼ねる。
+2. **つなぐ。** USB Type-CのJ17をPCにつなぐ。J17は、電源、書き込み、コンソールを兼ねる。LANは、ルーターのない閉じたネットワークにする。買うものは[issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8#issuecomment-8081434977)に書いた。
+
+   `PC - USB-LANアダプター - LANケーブル - ハブ - LANケーブル - ボード`
+
+   PCのアダプターには、固定のIPアドレスを付ける。管理者として開いたPowerShellで実行する。`イーサネット 2`は、`Get-NetAdapter`で表示されるアダプターの名前に変える。インターネットにつながっているほうを変えないように注意する。
+
+   ```powershell
+   Get-NetAdapter
+   New-NetIPAddress -InterfaceAlias "イーサネット 2" -IPAddress 192.168.10.1 -PrefixLength 24
+   ```
+
+   ゲートウェイは指定しない。指定すると、インターネットへの通信がボード側に流れることがある。PCがすでに`192.168.10.x`のネットワークを使っているなら、PCとFW(`CONFIG_NET_CONFIG_MY_IPV4_ADDR`)の両方を別の範囲に変える。
+
+   元に戻すときは、次を実行する。
+
+   ```powershell
+   Remove-NetIPAddress -InterfaceAlias "イーサネット 2" -IPAddress 192.168.10.1 -Confirm:$false
+   Set-NetIPInterface -InterfaceAlias "イーサネット 2" -Dhcp Enabled
+   ```
+
+   ルーターにつなぐ場合は、PCの設定は要らない。
 3. **コンソールを開く。** Tera TermなどでJ17のCOMポートを開き、115200 bps、8ビット、パリティなし、ストップビット1にする。
 4. **書き込む。** Windowsに[LinkServer](https://mcuxpresso.nxp.com/linkserver/latest/Readme.html)を入れ、PowerShellでリポジトリのフォルダーから実行する。`<版>`は入れた版に合わせる。
 
@@ -100,12 +120,17 @@ Zephyr v4.5.1のソースとボードの資料から読み取ったもので、�
    ```
 
    Zephyrの`west flash`が実行するコマンドを、LinkServerの文書にある書き方に直したもの。RAMの範囲を教える3つの指定は、書き込みには要らないと推測して省いた。失敗したら、WSL2にもLinkServerを入れ、[usbipd-win](https://learn.microsoft.com/ja-jp/windows/wsl/connect-usb)でボードをWSL2に渡して、`west flash -d ~/zri-frdm`を試す。
-5. **IPアドレスを確かめる。** SW1(リセット)を押し、コンソールに出る`IPv4 address:`の行を読む。もう一度押して、同じアドレスになることも確かめる。
-6. **F02からF05を動かす。** `trace`がZephyrのソースを使うので、WSL2の、手順1と同じ端末で実行する。`tmp/`はGitに入らない。
+5. **IPアドレスを確かめる。** SW1(リセット)を押し、コンソールに`IPv4 address: 192.168.10.2`と出ることを確かめる。ルーターにつないだ場合は、その後にもう1行出るアドレスを使う。次に、PowerShellでPCから届くことを確かめる。`TcpTestSucceeded`が`True`ならよい。
+
+   ```powershell
+   Test-NetConnection 192.168.10.2 -Port 4243
+   ```
+
+6. **F02からF05を動かす。** `trace`がZephyrのソースを使うので、WSL2の、手順1と同じ端末で実行する。`tmp/`はGitに入らない。WSL2からボードに届かなければ、WindowsのPythonで`boot`と`threads`を試し、原因がWSL2のネットワークかどうかを切り分ける。
 
    ```sh
    cd host
-   ip=192.168.0.10   # 手順5で確かめたアドレスに変える
+   ip=192.168.10.2   # ルーターにつないだ場合は、手順5で確かめたアドレスに変える
    python3 -m zri boot $ip --elf ~/zri-frdm/zephyr/zephyr.elf --save ../tmp/frdm-1.json
    python3 -m zri threads $ip --count 3
    python3 -m zri trace $ip --save ../tmp/frdm-trace

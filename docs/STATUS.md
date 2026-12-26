@@ -21,10 +21,10 @@
 
 ## 次の一手
 
-[F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まり、購入済み。届く前にできる準備は終わった。
+[F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
 
 1. ボードが届いたら、F06の「ボードが届いたときの手順」を進める。
-2. Raspberry Pi Pico Hなどを買い、F06の「時間を比べる手順」を進める。買うものは[issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8#issuecomment-8081434977)にある。
+2. 起動時間の一覧を取得できたら、Raspberry Pi Pico Hを使って、F06の「時間を比べる手順」を進める。
 
 別のPCで再開するときは、先にF01の手順1と2で環境を作る。
 
@@ -67,6 +67,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-26: 実機を、ルーターのない閉じたネットワークでも使えるように、固定のIPアドレスを加えた([D-029](decisions.md))。QEMUで確かめ、実機では未確認。
 - 2026-12-26: F06の購入物を組み立てた状態で確かめ直し、配線とPicoのファームウェアの指定を直した。部品を確かめる手順をスキルにした([D-028](decisions.md))。
 - 2026-12-26: F06-2の計測器をRaspberry Pi Pico Hに決め、起動の信号を`target/app`に加えた([D-027](decisions.md))。`native_sim`で確かめ、実機では未確認。
 - 2026-12-26: F06に着手。実機をFRDM-MCXN947に決め([D-026](decisions.md))、ボードの設定、RAMとROMの増加、届いたときの手順を用意した。実機では未確認。
