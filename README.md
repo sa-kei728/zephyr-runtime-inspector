@@ -93,7 +93,9 @@ To watch the target in a browser, use `serve`. The archives under [Releases](htt
 python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
 ```
 
-Open the address that it prints, `http://127.0.0.1:8243/`. The page is updated every second. It shows the CPU load, the memory, the statistics, and the threads, and how each value changed in the last ten minutes. You can also save a boot, compare it with that of the running firmware, and record a trace. The history is only in the open page, and is gone when you reload it. `serve` keeps one connection to the target, however many pages are open, and connects again when the target restarts.
+Open the address that it prints, `http://127.0.0.1:8243/`. The page is updated every second. It shows the CPU load, the memory, the statistics, and the threads, and how each value changed in the last ten minutes. You can also save a boot, compare it with that of the running firmware, and record a trace. The page forgets these ten minutes when you reload it. `serve` keeps one connection to the target, however many pages are open, and connects again when the target restarts.
+
+`serve` also keeps the metrics and the threads in a file, so that you can look back later. The page does not show them yet, but `/api/history` returns them. The file is `~/.local/share/zri/history.sqlite`, or `%LOCALAPPDATA%\zri\history.sqlite` on Windows. It grows up to 1 GB, which is about 30 days of the demo, and then the oldest data is deleted. Change this with `--history` and `--history-limit`, or turn it off with `--no-history`.
 
 Your own programs can get the same data in JSON, also without the page:
 

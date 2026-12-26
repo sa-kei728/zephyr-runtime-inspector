@@ -39,7 +39,8 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("zri-v1.2.3/zri/web/licenses.md", names)
         self.assertFalse([name for name in names if "__pycache__" in name])
 
-        command = [sys.executable, "-m", "zri", "serve", "127.0.0.1", "--port", "1", "--http-port", "0"]
+        command = [sys.executable, "-m", "zri", "serve", "127.0.0.1", "--port", "1", "--http-port", "0",
+                   "--history", self.folder / "history.sqlite"]  # fmt: skip
         # Without PATH, it finds no Node.js.
         environment = {name: value for name, value in os.environ.items() if name.upper() != "PATH"}
         with subprocess.Popen(command, cwd=self.folder / "zri-v1.2.3", env=environment, stdout=subprocess.PIPE,

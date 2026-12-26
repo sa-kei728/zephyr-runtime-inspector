@@ -45,6 +45,8 @@
 | `GET /api/trace` | 記録の状態。`none`、`requested`、`recording`、`converting`、`ready`、`failed`のどれか。今は記録できない場合、理由を`cannot_start`に入れる |
 | `GET /api/trace/file` | 最後の記録を変換した、Perfettoで開けるファイル |
 
+過去の値を返す`/api/history`は、[F10](F10-history.md)で決める。
+
 - 本文はJSON。`/api/trace/file`を除き、形式の版番号`format`(今は1)を含める。
 - 時間の単位は、名前の終わりの`_ms`で示す。メモリはバイト。計測できない値と、まだ分からない値は`null`にする。
 - アドレスは16進数の文字列で返す。JavaScriptの数値は、64ビットの整数を正確に表せないため。ほかの値は数値で返すので、2の53乗を超えると画面では誤差が出る。

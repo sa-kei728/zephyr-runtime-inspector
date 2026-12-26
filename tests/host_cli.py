@@ -17,6 +17,8 @@ HOST_DIR = Path(os.environ.get("ZRI_HOST_DIR") or Path(__file__).resolve().paren
 
 
 def start_zri(*arguments, stdout=subprocess.PIPE):
+    if arguments[0] == "serve" and "--history" not in arguments:
+        arguments = (*arguments, "--no-history")  # leave the file of the person who runs the tests alone
     return subprocess.Popen(
         [sys.executable, "-m", "zri", *arguments],
         cwd=HOST_DIR,

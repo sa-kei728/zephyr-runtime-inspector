@@ -10,10 +10,11 @@ from pathlib import Path
 
 from .connection import open_target, request_trace
 from .elf import ElfError, function_names, variable_names
+from .history import History, Origin, has_restarted, metric_values, thread_values
 from .measurement import Measurement, from_messages
-from .metrics import Look
+from .metrics import Look, compare_looks
 from .protocol import Beat, Boot, Hello, Metrics, ProtocolError, Threads, Trace
-from .threads import Sample
+from .threads import Sample, compare_samples
 from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError
 
 RETRY_S = 1
@@ -95,12 +96,14 @@ class CannotRecord(Exception):
 class Backend:
     """Only run() talks to the Target. The other threads read snapshots, which never change."""
 
-    def __init__(self, host: str, port: int, timeout: float, elf: Path | None, zephyr: ZephyrTree | None):
+    def __init__(self, host: str, port: int, timeout: float, elf: Path | None, zephyr: ZephyrTree | None,
+                 history: History | None = None):  # fmt: skip
         self.address = f"{host}:{port}"
         self._target = host, port, timeout
         self._timeout = timeout
         self._elf = elf
         self._zephyr = zephyr
+        self.history = history
         self._lock = threading.Lock()
         self._snapshot = Snapshot()
         self._last_beat = None  # of any connection, with the time.monotonic() when it came
@@ -145,6 +148,8 @@ class Backend:
             )  # fmt: skip
 
         self._update(change)
+        if self.history:
+            self.history.connected(Origin(self.address, hello))
         print(f"connected to firmware {hello.fw} on {hello.board}", flush=True)
 
     def _disconnected(self, error):
@@ -173,19 +178,29 @@ class Backend:
         elif isinstance(message, Threads):
             looks = _last_two(self._snapshot.reports.threads, (message, records))
             self._report(time=now, threads=looks, threads_time=now)
+            if self.history:
+                self.history.add("threads", now, thread_values(compare_samples(*looks)))
         elif isinstance(message, Metrics):
             looks = _last_two(self._snapshot.reports.metrics, (message, records))
             self._report(time=now, metrics=looks, metrics_time=now)
+            if self.history:
+                report = compare_looks(*looks, self._snapshot.reports.names.variables)
+                self.history.add("metrics", now, metric_values(report))
         elif isinstance(message, Beat):
+            restarted = False
             if self._snapshot.reports.beat is None:
-                self._judge_gap(message)
+                restarted = self._judge_gap(message)
             self._last_beat = message.uptime_ms, time.monotonic()
             self._report(time=now, beat=message)
+            if self.history:
+                self.history.save(now, message.uptime_ms, restarted)
         elif isinstance(message, Trace):
             recording = self._snapshot.recording
             if recording is None or recording.state != "recording":
                 raise ProtocolError("the Target sent a trace that nobody asked for")
             self._report(time=now)
+            if self.history:
+                self.history.interrupted("recording")
             connection.settimeout(self._timeout)
             self._convert(message, records)
 
@@ -193,15 +208,20 @@ class Backend:
         self._update(lambda snapshot: replace(snapshot, reports=replace(snapshot.reports, **changes)))
 
     def _judge_gap(self, beat):
-        """Find out from the first beat of a connection whether the Target has started again."""
-        if self._last_beat:
-            uptime, came = self._last_beat
-            restarted = has_restarted(uptime / 1000, time.monotonic() - came, beat.uptime_ms / 1000)
-            self._update(
-                lambda snapshot: replace(
-                    snapshot, gaps=(*snapshot.gaps[:-1], replace(snapshot.gaps[-1], restarted=restarted))
-                )
+        """Find out from the first beat of a connection whether the Target has started again.
+
+        Return None when there was no beat before.
+        """
+        if not self._last_beat:
+            return None
+        uptime, came = self._last_beat
+        restarted = has_restarted(uptime / 1000, time.monotonic() - came, beat.uptime_ms / 1000)
+        self._update(
+            lambda snapshot: replace(
+                snapshot, gaps=(*snapshot.gaps[:-1], replace(snapshot.gaps[-1], restarted=restarted))
             )
+        )
+        return restarted
 
     def why_not_record(self, snapshot: Snapshot) -> str | None:
         """Return why a trace cannot be recorded now, or None when it can."""
@@ -254,15 +274,6 @@ class Backend:
                 self._update_recording(state="ready", events=len(events), data=converted)
 
         threading.Thread(target=convert, daemon=True).start()
-
-
-def has_restarted(uptime_before: float, elapsed: float, uptime: float) -> bool:
-    """Tell whether a Target started again between two beats. All times are in seconds.
-
-    If it ran on, its uptime is about uptime_before + elapsed. If it started again, it is elapsed at most.
-    The limit is halfway, because the clocks of the Target and of this computer do not run exactly alike.
-    """
-    return uptime < elapsed + uptime_before / 2
 
 
 def _last_two(looks, new):

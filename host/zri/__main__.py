@@ -18,6 +18,7 @@ from .boot import report
 from .compare import Limits, compare, limit, render, warnings
 from .connection import open_target, request_trace
 from .elf import ElfError, function_names, variable_names
+from .history import History, HistoryError, default_file
 from .intervals import ThreadChoiceError, analyze, render as render_intervals
 from .measurement import from_messages
 from .metrics import compare_looks, render as render_metrics
@@ -201,9 +202,13 @@ def serve(args):
     if args.elf:
         read_names(args.elf)  # to find a wrong file at once
     has_zephyr = args.zephyr or os.environ.get("ZEPHYR_BASE")
-    backend = Backend(args.host, args.port, args.timeout, args.elf, zephyr_tree(args) if has_zephyr else None)
+    zephyr = zephyr_tree(args) if has_zephyr else None
+    history = None if args.no_history else History(args.history, args.history_limit * 10**6)
+    backend = Backend(args.host, args.port, args.timeout, args.elf, zephyr, history)
     with Server(args.http_port, backend, read_pages(PAGES)) as server:
         print(f"serving http://{server.server_name}:{server.server_port}/ until Ctrl+C", flush=True)
+        if history:
+            print(f"keeping the history in {history.file}, up to {args.history_limit} MB", flush=True)
 
         def stay_connected():
             try:
@@ -221,6 +226,13 @@ def recording_time(text):
     if ms not in range(1, LONGEST_TRACE_MS + 1):
         raise ValueError
     return ms
+
+
+def megabytes(text):
+    value = int(text)
+    if value not in range(1, 10**6 + 1):
+        raise ValueError
+    return value
 
 
 def seconds(text):
@@ -291,6 +303,15 @@ def main():
     serve_parser.add_argument(
         "--http-port", type=tcp_port, default=8243, metavar="N", help="0 takes any free port (default: %(default)s)"
     )
+    serve_parser.add_argument(
+        "--history", type=Path, metavar="FILE", help="keep the metrics in this file (default: %(default)s)",
+        default=default_file(),
+    )
+    serve_parser.add_argument(
+        "--history-limit", type=megabytes, default=1000, metavar="MB",
+        help="delete the oldest metrics when the file gets larger (default: %(default)s)",
+    )  # fmt: skip
+    serve_parser.add_argument("--no-history", action="store_true", help="do not keep the metrics")
     serve_parser.set_defaults(run=serve)
 
     intervals_parser = commands.add_parser(
@@ -318,7 +339,7 @@ def main():
         signal.signal(signal.SIGINT, signal.SIG_DFL)
     try:
         return args.run(args) or 0
-    except (OSError, ProtocolError, ElfError, ResultFileError, ThreadChoiceError, ZephyrTreeError) as error:
+    except (OSError, ProtocolError, ElfError, HistoryError, ResultFileError, ThreadChoiceError, ZephyrTreeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
