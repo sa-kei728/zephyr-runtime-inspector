@@ -95,4 +95,3 @@ F09-5を除き、`web/e2e/dashboard.spec.ts`が、代わりのTargetにつない
 - 受け取った`trace.json`を、Perfettoのサイトで開くこと。
 - `zri serve`を新しい版に入れ替えても、開いたままの画面は前の版のまま動く。画面はAPIの`format`を確かめないので、形式が変わると、値を誤って表示するおそれがある。`format`を上げる前に決める。
 - FirefoxとSafariでの表示は確かめていない。
-- 値が数百ある大きなFWでの、画面の重さ。[F12](F12-large-firmware.md)で確かめる。
