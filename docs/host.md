@@ -13,7 +13,7 @@ You need Python 3.12 or later, and no other packages. There are two ways:
 - **A release.** Download the archive from [Releases](https://github.com/sa-kei728/zephyr-runtime-inspector/releases), and unpack it. It contains the dashboard. Run the commands in the unpacked folder.
 - **A clone of this repository.** Run the commands in its folder `host`. For the dashboard, build the page once with Node.js 22 or later, as [web/README.md](../web/README.md) says.
 
-Use the same version on both sides: build the firmware from the tag of the release, such as `v0.2.0`, or from the same clone.
+Use the same version on both sides: build the firmware from the tag of the release, such as `v0.3.0`, or from the same clone.
 
 On Windows, start the commands with `py -m zri` or `python -m zri`, depending on how you installed Python.
 

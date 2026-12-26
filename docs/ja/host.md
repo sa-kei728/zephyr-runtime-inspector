@@ -13,7 +13,7 @@ Python 3.12以降が必要です。追加のパッケージはいりません。
 - **リリースを使う。** [Releases](https://github.com/sa-kei728/zephyr-runtime-inspector/releases)からzipをダウンロードして展開します。ダッシュボードの画面も入っています。コマンドは、展開したフォルダーで実行します。
 - **リポジトリをcloneする。** コマンドは、`host`フォルダーで実行します。ダッシュボードを使うには、Node.js 22以降で一度だけ画面をビルドします。手順は[web/README.md](../../web/README.md)(英語)にあります。
 
-FWとHostは、同じ版を使ってください。FWは、`v0.2.0`のようなリリースのタグか、同じcloneからビルドします。
+FWとHostは、同じ版を使ってください。FWは、`v0.3.0`のようなリリースのタグか、同じcloneからビルドします。
 
 Windowsでは、Pythonの入れ方に応じて、`py -m zri`か`python -m zri`で起動してください。
 
