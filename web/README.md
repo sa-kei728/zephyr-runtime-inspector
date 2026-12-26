@@ -34,11 +34,4 @@ npm run e2e
 
 The archive has the Host and the built page, and needs only Python. To see what is in it, run `python3 scripts/make_release.py v0.0.0` in the repository after a build. It writes `build/zri-v0.0.0.zip`.
 
-To release, push a tag such as `v0.1.0` that points to a commit on `main`:
-
-```sh
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-GitHub Actions runs every test and then makes a draft of the release. Check it on GitHub, and publish it there.
+[docs/releases/README.md](../docs/releases/README.md) says how to release it, and how to make the notes of a release.
