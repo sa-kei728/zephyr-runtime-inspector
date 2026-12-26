@@ -1,13 +1,14 @@
-"""F06 without the board: the boot signal of target/app, on native_sim with an emulated pin."""
+"""F06 without the board: the boot signal and the addresses of target/app, on native_sim and in QEMU."""
 
 import json
+import re
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 from host_cli import run_host
-from zephyr_target import build, needs_zephyr, reserved_port, start_target
+from zephyr_target import build, needs_zephyr, reserved_port, start_in_qemu, start_target
 
 TESTS = Path(__file__).resolve().parent
 APP = TESTS.parent / "target" / "app"
@@ -48,6 +49,37 @@ class BootSignalTest(unittest.TestCase):
         [step] = [step for step in boot["steps"] if step["function"] == "raise_boot_signal"]
         self.assertEqual((step["level"], step["result"]), ("POST_KERNEL", 0))
         self.assertEqual((boot["main"] - step["end"]) * 1000 / boot["hz"], 5)
+
+
+@needs_zephyr
+class AddressTest(unittest.TestCase):
+    """The settings of the board, in QEMU, on a virtual network with a DHCP server."""
+
+    def test_address_from_dhcp_replaces_the_fixed_one(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addClassCleanup(tmp.cleanup)
+        directory = Path(tmp.name, "build")
+        with reserved_port() as port:
+            # By default, QEMU itself would take the fixed address of the board.
+            network = (
+                "net=192.168.10.0/24,host=192.168.10.1,dns=192.168.10.3,dhcpstart=192.168.10.100,"
+                f"hostfwd=tcp:127.0.0.1:{port}-192.168.10.100:4243"
+            )
+            build(
+                "qemu_x86",
+                APP,
+                directory,
+                f"-DEXTRA_CONF_FILE={APP / 'boards' / 'frdm_mcxn947_mcxn947_cpu0.conf'}",
+                f'-DCONFIG_NET_QEMU_USER_EXTRA_ARGS="{network}"',
+            )
+        start_in_qemu(type(self), directory, port)
+        code, out, err = run_host(port, "watch", "--count", "1")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("firmware 0.1.0 on qemu_x86", out)
+        console = (directory / "console.txt").read_text(errors="replace")
+        self.assertEqual(
+            re.findall(r"IPv4 address: ([\d.]+)", console), ["192.168.10.2", "192.168.10.100"]
+        )
 
 
 if __name__ == "__main__":
