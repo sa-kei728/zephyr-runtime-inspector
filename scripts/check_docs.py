@@ -59,7 +59,7 @@ def read_requirements(root, problems):
 
 
 def read_features(root, problems):
-    """Return {feature ID: {"state": str, "reqs": set, "conditions": list, "tests": list}}, checking each file."""
+    """Return {feature ID: {"state": str, "reqs": set, "conditions": {ID: set of requirements}, "tests": list}}, checking each file."""
     features = {}
     for path in sorted((root / "docs/features").glob("F*.md")):
         match = FEATURE_ID.match(path.name)
@@ -82,7 +82,8 @@ def read_features(root, problems):
         if state == "完了" and not tests:
             problems.append(f"{path.name}: 完了 needs at least one test file")
 
-        conditions = [row[0] for row in rows if CONDITION_ID.fullmatch(row[0])]
+        condition_rows = [row for row in rows if CONDITION_ID.fullmatch(row[0])]
+        conditions = [row[0] for row in condition_rows]
         for condition in conditions:
             if not condition.startswith(f"{feature}-"):
                 problems.append(f"{path.name}: {condition} belongs to another feature")
@@ -94,7 +95,7 @@ def read_features(root, problems):
         features[feature] = {
             "state": state,
             "reqs": set(REQ_ID.findall(fields.get("対応する要求", ""))),
-            "conditions": conditions,
+            "conditions": {row[0]: set(REQ_ID.findall(row[2] if len(row) > 2 else "")) for row in condition_rows},
             "tests": [test for test in tests if (root / test).is_file()],
         }
     return features
@@ -118,9 +119,18 @@ def check_traceability(requirements, features, problems):
 
 
 def check_conditions(root, features, problems):
-    """Check that the tests of a finished feature name its conditions, and that tests name no unknown one."""
+    """Check that conditions and requirements belong together, and that the tests of finished features name each condition."""
     defined = {condition for spec in features.values() for condition in spec["conditions"]}
     for feature, spec in features.items():
+        for condition, reqs in spec["conditions"].items():
+            if not reqs:
+                problems.append(f"{feature}: {condition} names no requirement")
+            for req in sorted(reqs - spec["reqs"]):
+                problems.append(f"{feature}: {condition} names {req}, which is missing from 対応する要求")
+        if spec["conditions"]:
+            for req in sorted(spec["reqs"].difference(*spec["conditions"].values())):
+                problems.append(f"{feature}: no acceptance condition is for {req}")
+
         named = set()
         for test in spec["tests"]:
             found = CONDITION_IN_TEST.findall((root / test).read_text(encoding="utf-8"))

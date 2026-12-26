@@ -1,4 +1,4 @@
-"""F04-1 to F04-6 with real firmware: thread_app in QEMU, on the TCP stack of Zephyr."""
+"""F04-1 to F04-7 with real firmware: thread_app in QEMU, on the TCP stack of Zephyr."""
 
 import re
 import tempfile
@@ -54,6 +54,8 @@ class ThreadsTest(unittest.TestCase):
                 small = f"-DCONFIG_ZRI_THREADS_MAX={RECORDS_WHEN_SMALL}"
                 builds = [start_build(board, "full") for board in BOARDS]
                 builds += [start_build(board, "small", small) for board in BOARDS]
+                *_, off = start_build("qemu_x86", "off", "-DCONFIG_ZRI_THREADS=n")
+                cls.off = off.result()
                 targets = [Target(board, port, build.result()) for board, port, build in builds]
             for _ in pool.map(lambda t: start_in_qemu(cls, t.executable.parent.parent, t.port), targets):
                 pass
@@ -142,6 +144,11 @@ class ThreadsTest(unittest.TestCase):
                 for _ in range(3):
                     out = self.show(target, "watch", "--count", "2")
                     self.assertEqual(re.findall(r"^beat (\d+)", out, re.MULTILINE), ["1", "2"])
+
+    def test_f04_7_nothing_is_built_in_when_disabled(self):
+        self.assertIn("zri_threads", symbols(self.targets[0].executable))
+        self.assertNotIn("zri_threads", symbols(self.off))
+        self.assertIn("zri_agent", symbols(self.off))
 
 
 if __name__ == "__main__":

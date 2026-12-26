@@ -1,4 +1,4 @@
-"""F05-1 to F05-6 with real firmware: schedule_app on native_sim, and in QEMU on the TCP stack of Zephyr."""
+"""F05-1 to F05-8 with real firmware: schedule_app on native_sim, and in QEMU on the TCP stack of Zephyr."""
 
 import json
 import re
@@ -22,6 +22,7 @@ from zephyr_target import (
     reserved_port,
     start_in_qemu,
     start_target,
+    symbols,
 )
 
 sys.path.insert(0, str(HOST_DIR))
@@ -343,6 +344,25 @@ class TraceTest(unittest.TestCase):
                 self.assertLess(time.monotonic() - before, 2)
                 peer.send(b"trace %d\n" % FITS_MS)
                 self.assertEqual(peer.next_trace()[0]["lost"], 0)
+
+    def test_f05_8_interrupts_are_in_the_same_order_of_time(self):
+        for target in self.targets:
+            with self.subTest(target.board):
+                _, folder = self.record(target)
+                events = ZephyrTree(ZEPHYR).decode(folder)
+                names = [event.name for event in events]
+                self.assertLessEqual({"isr_enter", "isr_exit", "thread_switched_in"}, set(names))
+                times = [event.time for event in events]
+                self.assertEqual(times, sorted(times))
+                _, shown = self.for_perfetto(folder)
+                shown = [(event["name"], event["ph"]) for event in shown]
+                self.assertLessEqual({("isr_active", "B"), ("isr_active", "E")}, set(shown))
+                self.assertIn("running", {name for name, _ in shown})
+
+    def test_f05_7_nothing_is_built_in_when_disabled(self):
+        self.assertIn("zri_trace", symbols(self.native.executable))
+        self.assertNotIn("zri_trace", symbols(self.no_trace.executable))
+        self.assertIn("zri_agent", symbols(self.no_trace.executable))
 
 
 if __name__ == "__main__":

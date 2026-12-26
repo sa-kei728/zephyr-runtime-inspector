@@ -1,4 +1,4 @@
-"""F02-1 to F02-7 with real firmware: boot_app on native_sim and in QEMU."""
+"""F02-1 to F02-8 with real firmware: boot_app on native_sim and in QEMU."""
 
 import json
 import re
@@ -20,6 +20,7 @@ from zephyr_target import (
 )
 
 APP = Path(__file__).resolve().parent / "boot_app"
+DEMO = Path(__file__).resolve().parent.parent / "target" / "app"
 USER = ["-DCONFIG_TRACING_USER=y"]
 # The trace goes to the file channel0_0 in the current directory.
 CTF = ["-DCONFIG_TRACING_CTF=y", "-DCONFIG_TRACING_SYNC=y", "-DCONFIG_TRACING_BACKEND_POSIX=y"]
@@ -49,8 +50,8 @@ class BootTest(FakeTargetTest):
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
 
-        def start_build(board, name, *options):
-            return pool.submit(build, board, APP, Path(tmp.name, name), *options)
+        def start_build(board, name, *options, app=APP):
+            return pool.submit(build, board, app, Path(tmp.name, name), *options)
 
         with reserved_port() as cls.target_port, ThreadPoolExecutor() as pool:
             port = f"-DCONFIG_ZRI_AGENT_TCP_PORT={cls.target_port}"
@@ -62,8 +63,9 @@ class BootTest(FakeTargetTest):
                 start_build("native_sim", "small", port, small, never_ready, *USER),
                 start_build("qemu_cortex_m3", "cortex_m3", *USER),
                 start_build("qemu_x86", "x86", *USER),
+                start_build("native_sim", "off", "-DCONFIG_ZRI_BOOT=n", app=DEMO),
             ]
-            cls.user, cls.ctf, cls.small, cls.cortex_m3, cls.x86 = (b.result() for b in builds)
+            cls.user, cls.ctf, cls.small, cls.cortex_m3, cls.x86, cls.off = (b.result() for b in builds)
 
     def boot(self, executable, *options):
         """Show the boot of a firmware for native_sim. It uses the port until the test ends."""
@@ -185,6 +187,12 @@ class BootTest(FakeTargetTest):
         trace = (directory / "channel0_0").read_bytes()
         self.assertEqual(trace.count(struct.pack("<H", 0x104) + step), 1)  # sys_init_enter
         self.assertEqual(trace.count(struct.pack("<H", 0x105) + step + bytes(4)), 1)  # sys_init_exit
+
+    def test_f02_8_nothing_is_built_in_when_disabled(self):
+        for name in ("zri_boot", "__wrap_sys_trace_sys_init_enter"):
+            self.assertIn(name, symbols(self.user))
+            self.assertNotIn(name, symbols(self.off))
+        self.assertIn("zri_agent", symbols(self.off))
 
 
 if __name__ == "__main__":
