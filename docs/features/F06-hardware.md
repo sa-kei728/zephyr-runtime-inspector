@@ -124,7 +124,7 @@ Zephyr v4.5.1のソースとボードの資料から読み取ったもので、�
 
 1. **Picoに書き込む。** PicoのBOOTSELボタンを押したままUSBをつなぎ、現れたドライブに[pico_baseline.uf2](https://github.com/pico-coder/sigrok-pico/tree/main/pico_sdk_sigrok/release)をコピーする。
 2. **PulseViewを入れる。** 安定版の0.4.2は対応していないので、[sigrokのダウンロードページ](https://sigrok.org/wiki/Downloads)から開発版(nightly)を入れる。
-3. **配線する。** 両方の電源を切り、次の2本をつなぐ。Picoの入力は3.3 Vまでなので、ほかの電圧のピンにつながない。
+3. **配線する。** 両方の電源を切り、次の2本をつなぐ。Picoの入力は3.3 Vまでなので、ほかの電圧のピンにつながない。Pico Hと抵抗はブレッドボードに挿す。はんだ付けは要らない。
 
    | FRDM-MCXN947 | Pico | 間に入れるもの |
    |---|---|---|
