@@ -55,8 +55,8 @@ def run_compare(old, new, *options):
 class Backend:
     """The serve command, and a client of its API."""
 
-    def __init__(self, test, target_port, *options):
-        arguments = ("serve", "127.0.0.1", "--port", str(target_port), "--http-port", "0", *options)
+    def __init__(self, test, target_port, *options, target="127.0.0.1"):
+        arguments = ("serve", target, "--port", str(target_port), "--http-port", "0", *options)
         self.process = start_zri(*arguments)
         test.addCleanup(self.process.communicate)
         test.addCleanup(self.process.kill)

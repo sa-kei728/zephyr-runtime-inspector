@@ -12,7 +12,7 @@ const [command, ...options] = (process.env.ZRI_PYTHON ?? "python3").split(" ");
 
 interface Backend {
   url: string;
-  tell: (command: "stop" | "start") => Promise<void>;
+  tell: (command: "stop" | "start" | "rebuild") => Promise<void>;
 }
 
 const test = base.extend<{ backend: Backend }>({
@@ -154,6 +154,22 @@ test("F10-6: an old run can be looked at", async ({ page, backend }) => {
   await runs.getByRole("row", { name: /goes on/ }).getByRole("button").click();
   await expect(run).toContainText("Firmware 0.1.0 on qemu_x86");
   await expect(run.locator("figcaption").nth(1)).toContainText("+2");
+});
+
+test("F11-3, F11-4: what to check when the target or the ELF file is not right", async ({ page, backend }) => {
+  await page.goto(`${backend.url}#/boot`);
+  await expect(row(page, "spi_init (spi@40008000)")).toBeVisible();
+
+  await backend.tell("stop");
+  await expect(page.getByText(/refused the connection to port \d+\. Check that the firmware is running/)).toBeVisible();
+
+  await backend.tell("rebuild");
+  await backend.tell("start");
+  await expect(row(page, "0x2301 (spi@40008000)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save this result" })).toBeDisabled();
+  await expect(page.getByLabel("Compare it with the running firmware")).toBeDisabled();
+  await page.getByRole("link", { name: "Overview" }).click();
+  await expect(page.getByText(/Names are not shown.*from another build than the running firmware/)).toBeVisible();
 });
 
 test("F09-3: a target that stops and starts again", async ({ page, backend }) => {

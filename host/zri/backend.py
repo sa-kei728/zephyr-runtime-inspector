@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .connection import open_target, request_trace
-from .elf import ElfError, function_names, variable_names
+from .elf import ElfError, check_build, function_names, variable_names
 from .history import History, Origin, has_restarted, metric_values, thread_values
 from .measurement import Measurement, from_messages
 from .metrics import Look, compare_looks
@@ -32,9 +32,13 @@ class Names:
 NO_NAMES = Names({}, {})
 
 
-def read_names(elf: Path) -> Names:
+def read_names(elf: Path, build: str | None = None) -> Names:
+    """Read the file. It must be from the build with this ID, unless the ID is None."""
     data = elf.read_bytes()
-    return Names(function_names(data), variable_names(data))
+    names = Names(function_names(data), variable_names(data))
+    if build is not None:
+        check_build(data, build)
+    return names
 
 
 @dataclass(frozen=True)
@@ -133,7 +137,7 @@ class Backend:
         names, elf_error = NO_NAMES, None
         if self._elf:
             try:
-                names = read_names(self._elf)  # the firmware may be a new one
+                names = read_names(self._elf, hello.build)  # the firmware may be a new one
             except (OSError, ElfError) as error:
                 elf_error = str(error)
         now = _now()

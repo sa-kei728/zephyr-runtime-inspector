@@ -26,7 +26,7 @@
 `proto`を5に上げる(現在の値は[F01](F01-connection.md)を参照)。`hello`に`trace_buffer`を加える。値はバッファのバイト数で、`CONFIG_ZRI_TRACE`が無効なら`null`。
 
 ```json
-{"type": "hello", "proto": 6, "fw": "0.1.0", "board": "qemu_x86", "zephyr": "4.5.1", "trace_buffer": 16384}
+{"type": "hello", "proto": 7, "fw": "0.1.0", "board": "qemu_x86", "zephyr": "4.5.1", "trace_buffer": 16384, "build": "24f544cc8e0c8f11fec2f0be214f471bcadd6535"}
 ```
 
 Hostは、記録する時間をミリ秒で書いた次の1行を送って記録を頼む。HostからTargetに送るメッセージはこれだけ。

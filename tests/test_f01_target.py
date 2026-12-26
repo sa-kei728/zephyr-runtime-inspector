@@ -24,10 +24,11 @@ APP = ROOT / "target" / "app"
 UART = ROOT / "tests" / "uart_transport"
 sys.path.insert(0, str(ROOT / "host"))
 
+from zri.elf import build_id  # noqa: E402
 from zri.protocol import Beat, Boot, Hello, Metrics, Trace, read_messages  # noqa: E402
 
 BEAT_INTERVAL_MS = 100
-HELLO = {"type": "hello", "proto": 6, "fw": "0.1.0", "board": "native_sim", "zephyr": "4.5.1",
+HELLO = {"type": "hello", "proto": 7, "fw": "0.1.0", "board": "native_sim", "zephyr": "4.5.1",
          "trace_buffer": 16384}  # fmt: skip
 
 
@@ -90,6 +91,9 @@ class TargetTest(unittest.TestCase):
         with connection.makefile("rb") as stream:
             return json.loads(stream.readline())
 
+    def assert_is_hello(self, message):
+        self.assertEqual(message, {**HELLO, "build": build_id(self.agent_on.read_bytes())})
+
     def test_f01_1_host_shows_version_and_board(self):
         code, out, err = run_host(self.port, "watch", "--count", "1")
         self.assertEqual((code, err), (0, ""))
@@ -117,7 +121,7 @@ class TargetTest(unittest.TestCase):
         start = time.monotonic()
         for i in range(times):
             connection = self.connect()
-            self.assertEqual(self.receive(connection), HELLO)
+            self.assert_is_hello(self.receive(connection))
             if i % 2:  # leave with a reset instead of a normal close
                 connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
             connection.close()
@@ -125,18 +129,18 @@ class TargetTest(unittest.TestCase):
 
     def test_f01_3_second_client_waits_for_the_first(self):
         first = self.connect()
-        self.assertEqual(self.receive(first), HELLO)
+        self.assert_is_hello(self.receive(first))
         second = self.connect()
         second.settimeout(3 * BEAT_INTERVAL_MS / 1000)
         with self.assertRaises(TimeoutError):
             second.recv(1)
         second.settimeout(5)
         first.close()
-        self.assertEqual(self.receive(second), HELLO)
+        self.assert_is_hello(self.receive(second))
 
     def test_f01_3_restarted_target_listens_again(self):
         connection = self.connect()
-        self.assertEqual(self.receive(connection), HELLO)
+        self.assert_is_hello(self.receive(connection))
         self.target.kill()
         self.target.wait()
         connection.close()

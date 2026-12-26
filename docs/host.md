@@ -13,6 +13,8 @@ You need Python 3.12 or later, and no other packages. There are two ways:
 - **A release.** Download the archive from [Releases](https://github.com/sa-kei728/zephyr-runtime-inspector/releases), and unpack it. It contains the dashboard. Run the commands in the unpacked folder.
 - **A clone of this repository.** Run the commands in its folder `host`. For the dashboard, build the page once with Node.js 22 or later, as [web/README.md](../web/README.md) says.
 
+Use the same version on both sides: build the firmware from the tag of the release, such as `v0.2.0`, or from the same clone.
+
 On Windows, start the commands with `py -m zri` or `python -m zri`, depending on how you installed Python.
 
 ## Dashboard
@@ -25,7 +27,7 @@ Open the address that it prints, `http://127.0.0.1:8243/`. The page is updated e
 
 | Option | What it is for |
 |---|---|
-| `--elf` | Shows functions, heaps, and slabs by name. Give it the file that runs on the target, `zephyr.elf`. For `native_sim`, that is `zephyr.exe` |
+| `--elf` | Shows functions, heaps, and slabs by name. Give it `zephyr.elf` from the build that runs on the target. For `native_sim`, that is `zephyr.exe`. With a file from another build, you see addresses instead of wrong names |
 | `--zephyr` | Needed to record traces. Must be the source tree of the Zephyr version that the firmware was built with. The default is `ZEPHYR_BASE` |
 | `--http-port` | Another port for the page |
 
@@ -181,7 +183,9 @@ curl http://127.0.0.1:8243/api/metrics
 
 | What you see | What to check |
 |---|---|
-| No connection within 10 s, or the connection is refused | Is the firmware running, and is the address right? The [board side](board.md#connect-it-to-the-network) says which address to use |
+| The connection is refused, there is no answer, or there is no address for the name | The message says what to check. The [board side](board.md#connect-it-to-the-network) says which address to use |
 | The target has sent nothing for 10 s | Does another command or `serve` use the target? It serves one host at a time. Or does [a thread never pause](board.md#if-a-thread-never-pauses)? |
+| The target uses another protocol | The firmware and the host have different versions. [Use the same](#install) |
+| Addresses instead of names, and a warning about the ELF file | The file is not from the build that runs. After each build, flash or start the new firmware, and give `--elf` its file |
 | The firmware does not report something | The message names the setting. See [what to report](board.md#choose-what-to-report) |
 | The page says that this copy has no dashboard | You use a clone. Build the page, or use a release |

@@ -6,6 +6,9 @@ if(CONFIG_ZRI_AGENT)
     src/agent.c
     src/transport_tcp.c
   )
+  # The Host uses it to tell whether an ELF file is that of the running firmware.
+  zephyr_link_libraries(-Wl,--build-id=sha1)
+  zephyr_linker_sources(RODATA src/build_id.ld)
 endif()
 
 if(CONFIG_ZRI_BOOT)
