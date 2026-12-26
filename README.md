@@ -59,12 +59,13 @@ Zephyr already has good tools for many of these questions, and this project does
 ## Two sides
 
 ```mermaid
-flowchart LR
-  subgraph board["Board side: your firmware"]
-    app["Your application"] --- agent["ZRI agent<br>(Zephyr module, C)"]
-  end
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
+flowchart TB
   subgraph host["Host side: your computer"]
-    zri["python3 -m zri<br>(Python)"] -- "HTTP, this computer only" --> browser["Browser"]
+    browser["Browser"] -- "HTTP, this computer only" --> zri["python3 -m zri<br>(Python)"]
+  end
+  subgraph board["Board side: your firmware"]
+    agent["ZRI agent<br>(Zephyr module, C)"] --- app["Your application"]
   end
   zri -- "TCP port 4243" --> agent
 ```

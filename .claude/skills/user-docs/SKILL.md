@@ -55,7 +55,7 @@ Keep these sections, in this order. A new feature gets one row in a table, not a
 - Each source file of `host/zri/` and `target/src/` belongs to a layer or to "outside the layers". When you add, remove, or split a file, or change a protocol, change the diagram and its table.
 - Check each file and arrow against `import` and `#include`, and each protocol against the code.
 - Layers 1 to 4 are not code of this project. Say who provides them in each environment.
-- Render the diagram and look at it. GitHub draws Mermaid.
+- GitHub draws the diagrams with Mermaid, but with other widths than Mermaid does elsewhere. After the push, look at every diagram on GitHub: words must not break, and GitHub's buttons in the lower right corner must not cover a box.
 
 ## Before you report
 

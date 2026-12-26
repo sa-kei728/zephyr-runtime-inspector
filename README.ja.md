@@ -59,12 +59,13 @@ python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zep
 ## Board側とHost側
 
 ```mermaid
-flowchart LR
-  subgraph board["Board側: 自分のFW"]
-    app["自分のアプリ"] --- agent["ZRIのAgent<br>(Zephyrモジュール、C)"]
-  end
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
+flowchart TB
   subgraph host["Host側: 自分のPC"]
-    zri["python3 -m zri<br>(Python)"] -- "HTTP(同じPCの中だけ)" --> browser["ブラウザー"]
+    browser["ブラウザー"] -- "HTTP(同じPCの中だけ)" --> zri["python3 -m zri<br>(Python)"]
+  end
+  subgraph board["Board側: 自分のFW"]
+    agent["ZRIのAgent<br>(Zephyrモジュール、C)"] --- app["自分のアプリ"]
   end
   zri -- "TCPポート4243" --> agent
 ```
