@@ -17,9 +17,9 @@ export function ticks([low, high]: Range): number[] {
 export function rangeOf(points: readonly Point[]): Range {
   let low = Infinity;
   let high = -Infinity;
-  for (const { value } of points) {
-    low = Math.min(low, value);
-    high = Math.max(high, value);
+  for (const { value, extent = [value, value] } of points) {
+    low = Math.min(low, extent[0]);
+    high = Math.max(high, extent[1]);
   }
   return points.length ? [low, high] : [0, 1];
 }
@@ -36,6 +36,22 @@ export function linePath(points: readonly Point[], x: (time: number) => number, 
       if (i > 0 && !point.startsSegment) return `L${place}`;
       // A point without neighbors is a line of no length, which the round cap makes visible.
       return `M${place}L${place}`;
+    })
+    .join("");
+}
+
+/** Return the area between the lowest and the highest values, with the same holes as the line. */
+export function bandPath(points: readonly Point[], x: (time: number) => number, y: (value: number) => number): string {
+  const segments: Point[][] = [];
+  for (const point of points) {
+    if (point.startsSegment || segments.length === 0) segments.push([]);
+    segments.at(-1)!.push(point);
+  }
+  return segments
+    .map((segment) => {
+      const edge = (side: 0 | 1) => (point: Point) =>
+        `${x(point.time).toFixed(1)},${y((point.extent ?? [point.value, point.value])[side]).toFixed(1)}`;
+      return `M${[...segment.map(edge(1)), ...segment.toReversed().map(edge(0))].join("L")}Z`;
     })
     .join("");
 }

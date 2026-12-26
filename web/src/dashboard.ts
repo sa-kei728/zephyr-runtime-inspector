@@ -94,6 +94,24 @@ export function useDashboard(): Dashboard {
   return dashboard;
 }
 
+/** Load something once, and again when the name or the number of looks changes. Until then, the last answer stays. */
+export function useLoaded<Data>(name: string, looks = 0): { answer: Answer<Data>; isLoading: boolean } {
+  const [answer, setAnswer] = useState<Answer<Data>>({ data: null, missing: "Loading." });
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const wanted = `${looks} ${name}`;
+  useEffect(() => {
+    const closed = new AbortController();
+    const take = (answer: Answer<Data>) => {
+      if (closed.signal.aborted) return;
+      setAnswer(answer);
+      setLoaded(wanted);
+    };
+    get<Data>(name, closed.signal).then(take, () => take({ data: null, missing: "zri serve does not answer." }));
+    return () => closed.abort();
+  }, [name, wanted]);
+  return { answer, isLoading: loaded !== wanted };
+}
+
 /** Follow what only one screen shows. While zri serve does not answer, the last answer stays. */
 export function useAnswer<Data>(name: string): Answer<Data> {
   const [answer, setAnswer] = useState<Answer<Data>>(NOTHING_YET);

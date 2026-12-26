@@ -221,7 +221,14 @@ def history_points(backend: Backend, query: Mapping[str, str]) -> dict:
         points = reader.points(_whole_number(query, "run"), name, show == "change", start, end, most)
     return {
         "points": [
-            {"time_ms": p.time_ms, "low": p.low, "high": p.high, "starts_segment": p.starts_segment} for p in points
+            {
+                "time_ms": p.time_ms,
+                "average": p.average,
+                "low": p.low,
+                "high": p.high,
+                "starts_segment": p.starts_segment,
+            }
+            for p in points
         ]
     }
 

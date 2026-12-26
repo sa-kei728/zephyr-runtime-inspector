@@ -311,9 +311,10 @@ class Details:
 
 @dataclass(frozen=True)
 class Point:
-    """The lowest and the highest value of a short time."""
+    """The values of a short time."""
 
     time_ms: int
+    average: float
     low: float
     high: float
     starts_segment: bool  # a value is missing between the point before and this one, or within this one
@@ -390,7 +391,7 @@ class Reader:
                 WHERE time BETWEEN :start AND :end
             ),
             shown AS (SELECT time, missing_since, {value} AS value FROM found)
-            SELECT min(CASE WHEN value IS NOT NULL THEN time END), min(value), max(value),
+            SELECT min(CASE WHEN value IS NOT NULL THEN time END), avg(value), min(value), max(value),
                 max(missing_since IS NOT NULL OR value IS NULL)
             FROM shown GROUP BY (time - :start) / :width ORDER BY min(time)
             """,
@@ -399,10 +400,10 @@ class Reader:
         )  # fmt: skip
         points = []
         starts_segment = True
-        for time, low, high, is_broken in found:
+        for time, average, low, high, is_broken in found:
             starts_segment = starts_segment or bool(is_broken)
             if time is not None:
-                points.append(Point(time, low, high, starts_segment))
+                points.append(Point(time, average, low, high, starts_segment))
                 starts_segment = False
         return points
 

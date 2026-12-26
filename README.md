@@ -16,7 +16,7 @@
 | Scheduling analysis | Why does my periodic thread run late? |
 | Zephyr's own metrics | How do memory, CPU load, network statistics, and my own counters change? |
 | Web dashboard | Can I see all of this in a browser? |
-| History (planned) | How did the metrics change before I looked? |
+| History | How did the metrics change before I looked? |
 
 Development starts on Zephyr's `native_sim` and QEMU, and moves to real hardware later. Timings measured on simulators do not represent the performance of real hardware.
 
@@ -95,7 +95,7 @@ python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zep
 
 Open the address that it prints, `http://127.0.0.1:8243/`. The page is updated every second. It shows the CPU load, the memory, the statistics, and the threads, and how each value changed in the last ten minutes. You can also save a boot, compare it with that of the running firmware, and record a trace. The page forgets these ten minutes when you reload it. `serve` keeps one connection to the target, however many pages are open, and connects again when the target restarts.
 
-`serve` also keeps the metrics and the threads in a file, so that you can look back later. The page does not show them yet, but `/api/history` returns them. The file is `~/.local/share/zri/history.sqlite`, or `%LOCALAPPDATA%\zri\history.sqlite` on Windows. It grows up to 1 GB, which is about 30 days of the demo, and then the oldest data is deleted. Change this with `--history` and `--history-limit`, or turn it off with `--no-history`.
+`serve` also keeps the metrics and the threads in a file, so that you can look back later. The History screen shows each run of the target, from one start to the next, with the times without data. The file is `~/.local/share/zri/history.sqlite`, or `%LOCALAPPDATA%\zri\history.sqlite` on Windows. It grows up to 1 GB, which is about 30 days of the demo, and then the oldest data is deleted. Change this with `--history` and `--history-limit`, or turn it off with `--no-history`.
 
 Your own programs can get the same data in JSON, also without the page:
 
@@ -103,7 +103,7 @@ Your own programs can get the same data in JSON, also without the page:
 curl http://127.0.0.1:8243/api/metrics
 ```
 
-`/api/target`, `/api/boot`, `/api/threads`, and `/api/metrics` return the latest data. The [specification](docs/features/F08-backend.md) (Japanese) lists everything, including how to compare two boots and record a trace. `serve` accepts connections only from the same computer. The target serves one host at a time, so stop `serve` before you use the other commands.
+`/api/target`, `/api/boot`, `/api/threads`, and `/api/metrics` return the latest data. The [specification](docs/features/F08-backend.md) (Japanese) lists everything, including how to compare two boots and record a trace. `/api/history` returns [what was saved](docs/features/F10-history.md). `serve` accepts connections only from the same computer. The target serves one host at a time, so stop `serve` before you use the other commands.
 
 `python3 -m zri watch 127.0.0.1` checks the connection by showing a message every second. Every command that connects gives up when the target is silent for 10 seconds; change this with `--timeout`.
 

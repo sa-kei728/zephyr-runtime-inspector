@@ -281,6 +281,10 @@ class FileTest(unittest.TestCase):
             self.points(load, 0, 999, 4),
             [(0, 0, 2, True), (250, 0, 2, False), (500, 0, 99, False), (750, 0, 2, False)],
         )
+        start = round(START.timestamp() * 1000)
+        with reading(self.file) as reader:
+            [point] = reader.points(history.run, load, False, start + 566_000, start + 568_000, 1)
+        self.assertEqual((point.average, point.low, point.high), (34, 1, 99))
         self.assertEqual(self.points(load, 566, 568, 3), [(566, 2, 2, True), (567, 99, 99, False), (568, 1, 1, False)])
 
     def test_value_that_is_missing_for_a_while(self):

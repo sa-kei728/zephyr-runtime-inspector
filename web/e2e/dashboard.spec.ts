@@ -118,6 +118,44 @@ test("a trace is recorded and saved", async ({ page, backend }) => {
   await expect(page.getByRole("button", { name: "Start" })).toBeEnabled();
 });
 
+test("an old run can be looked at", async ({ page, backend }) => {
+  await page.goto(`${backend.url}#/history`);
+  const runs = page.getByRole("region", { name: "Runs" });
+  await expect(runs.getByRole("row")).toHaveCount(3); // with the heading
+  await expect(runs.getByRole("row").nth(1)).toContainText("goes on");
+  await runs.getByRole("row", { name: /0\.0\.9/ }).getByRole("button").click();
+
+  const run = page.getByRole("region", { name: "Run", exact: true });
+  await expect(run).toContainText("Firmware 0.0.9 on frdm_mcxn947");
+  await expect(run.getByRole("row", { name: /There was no connection/ })).toContainText("1 h");
+  const summary = run.locator("figcaption strong").first();
+  await expect(summary).toHaveText("10.0% to 97.0%"); // one high value in a whole day
+  await expect(run.getByTestId("line")).toHaveAttribute("d", /^M[^M]+M[^M]+$/); // one hole
+
+  await run.getByRole("button", { name: "Last hour" }).click();
+  await expect(summary).toHaveText("10.0% to 14.0%");
+  await run.getByRole("button", { name: "Whole run" }).click();
+  await expect(summary).toHaveText("10.0% to 97.0%");
+
+  // The high value is five hours after the start. Zoom in from two hours to four hours.
+  const chart = run.getByRole("img");
+  const { x, y, width } = (await chart.boundingBox())!;
+  const place = (hours: number) => x + 56 + ((width - 68) * hours) / 24;
+  await page.mouse.move(place(2), y + 80);
+  await page.mouse.down();
+  await page.mouse.move(place(4), y + 90, { steps: 4 });
+  await page.mouse.up();
+  await expect(summary).toHaveText("10.0% to 14.0%");
+  await expect(run.getByLabel("From")).not.toHaveValue("");
+
+  await run.getByRole("combobox").selectOption({ label: "sensor: reads" });
+  await expect(run.locator("figcaption").nth(1)).toContainText("+3");
+  // The same value of the running firmware, although its address differs.
+  await runs.getByRole("row", { name: /goes on/ }).getByRole("button").click();
+  await expect(run).toContainText("Firmware 0.1.0 on qemu_x86");
+  await expect(run.locator("figcaption").nth(1)).toContainText("+2");
+});
+
 test("a target that stops and starts again", async ({ page, backend }) => {
   await page.goto(backend.url);
   const line = page.getByTestId("line");

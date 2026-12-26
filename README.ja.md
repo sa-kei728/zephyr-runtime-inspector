@@ -16,7 +16,7 @@
 | スケジューリング分析 | 周期処理のスレッドがなぜ遅れるのか |
 | Zephyr標準のメトリクス | メモリ、CPUの負荷、ネットワーク統計、自分で定義したカウンターがどう変わるか |
 | Webダッシュボード | これらをブラウザーでまとめて見られるか |
-| 履歴(予定) | 見ていなかった間に、メトリクスがどう変わったか |
+| 履歴 | 見ていなかった間に、メトリクスがどう変わったか |
 
 まずZephyrの`native_sim`とQEMUで開発し、その後で実機に対応します。シミュレーターで測った時間は、実機の性能を表しません。
 
@@ -95,7 +95,7 @@ python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zep
 
 表示されたアドレス`http://127.0.0.1:8243/`をブラウザーで開きます。画面は1秒ごとに更新されます。CPUの負荷、メモリ、統計、スレッドと、それぞれの値の直近10分の推移を見られます。起動結果の保存、動作中のFWとの比較、トレースの記録もできます。この10分の推移は、ページを再読み込みすると消えます。画面をいくつ開いても、`serve`がTargetにつなぐ接続は1本だけです。Targetが再起動すると、自動でつなぎ直します。
 
-`serve`は、後から見返せるように、メトリクスとスレッドの状態をファイルにも保存します。画面ではまだ見られませんが、`/api/history`で受け取れます。ファイルは`~/.local/share/zri/history.sqlite`、Windowsでは`%LOCALAPPDATA%\zri\history.sqlite`です。1 GB(デモなら約30日分)まで増え、その後は古いものから消えます。場所は`--history`、上限は`--history-limit`で変えられ、`--no-history`で止められます。
+`serve`は、後から見返せるように、メトリクスとスレッドの状態をファイルにも保存します。Historyの画面で、Targetの起動ごとの記録と、データが途切れた期間を見られます。ファイルは`~/.local/share/zri/history.sqlite`、Windowsでは`%LOCALAPPDATA%\zri\history.sqlite`です。1 GB(デモなら約30日分)まで増え、その後は古いものから消えます。場所は`--history`、上限は`--history-limit`で変えられ、`--no-history`で止められます。
 
 自分のプログラムからも、同じデータをJSONで受け取れます。画面をビルドしていなくても使えます。
 
@@ -103,7 +103,7 @@ python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zep
 curl http://127.0.0.1:8243/api/metrics
 ```
 
-`/api/target`、`/api/boot`、`/api/threads`、`/api/metrics`が、最新のデータを返します。2つの起動結果の比較やトレースの記録を含むすべての要求は、[F08の仕様](docs/features/F08-backend.md)にあります。`serve`には、同じPCからしかつなげません。Targetは一度に1つのHostしか扱わないので、ほかのコマンドを使う前に`serve`を止めてください。
+`/api/target`、`/api/boot`、`/api/threads`、`/api/metrics`が、最新のデータを返します。2つの起動結果の比較やトレースの記録を含むすべての要求は、[F08の仕様](docs/features/F08-backend.md)にあります。保存した記録は`/api/history`が返します([F10の仕様](docs/features/F10-history.md))。`serve`には、同じPCからしかつなげません。Targetは一度に1つのHostしか扱わないので、ほかのコマンドを使う前に`serve`を止めてください。
 
 `python3 -m zri watch 127.0.0.1`を実行すると、1秒ごとにメッセージが表示され、接続を確認できます。接続するコマンドはどれも、Targetから10秒間何も届かないと終了します。この長さは`--timeout`で変えられます。
 
