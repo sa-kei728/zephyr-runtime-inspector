@@ -63,6 +63,6 @@ On `native_sim`, time does not advance while normal code runs. Use it to learn t
 
 You need a way to get the trace out, for example UART, USB, or RAM read with a debugger. The [sample's README](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.1/samples/subsys/tracing/basic/README.rst) has a configuration for each. Tracing adds work to the target, so timings change slightly.
 
-If the device is on a network, the [`trace` command](../../README.md#try-it) of this project can get the trace out too. Nobody has tried it on real hardware yet.
+If the device is on a network, the [`trace` command](../host.md#why-a-thread-runs-late) of this project can get the trace out too. Nobody has tried it on real hardware yet.
 
 Official document: [Tracing](https://docs.zephyrproject.org/4.5.0/services/tracing/index.html)
