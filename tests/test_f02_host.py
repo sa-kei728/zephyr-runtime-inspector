@@ -21,9 +21,11 @@ from zri.protocol import (  # noqa: E402
     parse,
 )
 
+BUILD = "0123456789abcdef0123456789abcdef01234567"
+OTHER_BUILD = BUILD[::-1]
 HELLO = (
-    b'{"type": "hello", "proto": 6, "fw": "0.1.0", "board": "qemu_cortex_m3", "zephyr": "4.5.1", '
-    b'"trace_buffer": null}\n'
+    b'{"type": "hello", "proto": 7, "fw": "0.1.0", "board": "qemu_cortex_m3", "zephyr": "4.5.1", '
+    b'"trace_buffer": null, "build": "%s"}\n' % BUILD.encode()
 )
 BEAT = b'{"type": "beat", "seq": 1, "uptime_ms": 1000}\n'
 BOOT = {"type": "boot", "hz": 12000000, "records": 5, "lost": 0, "main": 114000, "ready": 234000}
@@ -42,12 +44,18 @@ INITS = [
      "start": 66000, "end": 102000, "result": 0},
 ]  # fmt: skip
 
-FUNC, OBJECT = 2, 1
+FUNC, OBJECT, NO_TYPE = 2, 1, 0
 EXECUTABLE, RELOCATABLE = 2, 1
 
 
-def elf(*symbols, bits=32, order=1, kind=EXECUTABLE):
-    """Return an ELF file with symbols of the form (name, address, type, section index)."""
+def elf(*symbols, bits=32, order=1, kind=EXECUTABLE, build=BUILD):
+    """Return an ELF file with symbols of the form (name, address, type, section index).
+
+    The build ID follows a header of 16 bytes in the section 3, or build is None.
+    """
+    note_address, note = 0x9000, bytes(16) + bytes.fromhex(build or "")
+    if build:
+        symbols = (*symbols, ("zri_build_id", note_address + 16, NO_TYPE, 3))
     names, table = b"\0", b""
     for name, address, symbol_type, section in symbols:
         if bits == 32:
@@ -60,17 +68,19 @@ def elf(*symbols, bits=32, order=1, kind=EXECUTABLE):
         64: ("<16sHHIQQQIHHHHHH", "<IIQQQQIIQQ", 64),
     }[bits]
     symbol_size = struct.calcsize("<IIIBBH" if bits == 32 else "<IBBHQQ")
+    note_start = header_size + len(names) + len(table)
     sections = [
         (0,) * 10,
         (0, 3, 0, 0, header_size, len(names), 0, 0, 1, 0),
         (0, 2, 0, 0, header_size + len(names), len(table), 1, 0, 1, symbol_size),
+        (0, 1, 2, note_address, note_start, len(note), 0, 0, 4, 0),
     ]
     ident = b"\x7fELF" + bytes([bits // 32, order, 1])
     body = struct.pack(
-        header, ident, kind, 0, 1, 0, 0, header_size + len(names) + len(table), 0,
+        header, ident, kind, 0, 1, 0, 0, note_start + len(note), 0,
         header_size, 0, 0, struct.calcsize(section_format), len(sections), 0,
     )  # fmt: skip
-    return body + names + table + b"".join(struct.pack(section_format, *s) for s in sections)
+    return body + names + table + note + b"".join(struct.pack(section_format, *s) for s in sections)
 
 
 def line(message, **changes):
@@ -145,7 +155,7 @@ class BootCommandTest(FakeTargetTest):
         )
         self.assertIn("from the start of step 3 (slow_init)", out)
 
-    def test_elf_of_another_firmware_gives_addresses(self):
+    def test_steps_that_no_function_starts_with_give_addresses(self):
         # Steps start inside these functions, or just before them.
         path = self.write_elf(elf(("other", 8372, FUNC, 1), ("another", 8706, FUNC, 1)))
         out = self.boot(boot_messages(), "--elf", path)

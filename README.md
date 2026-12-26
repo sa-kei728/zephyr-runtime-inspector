@@ -17,7 +17,7 @@ See the demo in your browser, without any hardware. You need Linux or WSL2 with 
 **Terminal 1: the board side.** Build the demo app, and run it in QEMU:
 
 ```sh
-git clone https://github.com/sa-kei728/zephyr-runtime-inspector.git ~/zri-quickstart
+git clone --branch v0.2.0 https://github.com/sa-kei728/zephyr-runtime-inspector.git ~/zri-quickstart
 cd ~/zephyrproject && source .venv/bin/activate
 west build -b qemu_x86 -d ~/zri-qemu ~/zri-quickstart/target/app
 west build -d ~/zri-qemu -t run

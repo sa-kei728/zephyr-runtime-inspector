@@ -19,8 +19,8 @@ from zri.protocol import (  # noqa: E402
 )
 
 HELLO = (
-    b'{"type": "hello", "proto": 6, "fw": "0.1.0", "board": "native_sim", "zephyr": "4.5.1", '
-    b'"trace_buffer": null}\n'
+    b'{"type": "hello", "proto": 7, "fw": "0.1.0", "board": "native_sim", "zephyr": "4.5.1", '
+    b'"trace_buffer": null, "build": "0123456789abcdef0123456789abcdef01234567"}\n'
 )
 BEAT_1 = b'{"type": "beat", "seq": 1, "uptime_ms": 1000}\n'
 BEAT_2 = b'{"type": "beat", "seq": 2, "uptime_ms": 2000}\n'
@@ -39,7 +39,7 @@ class CommandTest(FakeTargetTest):
         self.assertNotIn("beat 3", out)
 
     def test_f01_4_unsupported_proto_is_an_error(self):
-        host, _ = self.serve(HELLO.replace(b'"proto": 6', b'"proto": 5') + BEAT_1, "watch")
+        host, _ = self.serve(HELLO.replace(b'"proto": 7', b'"proto": 5') + BEAT_1, "watch")
         result = finish(host)
         self.assert_reports_error(result)
         self.assertIn("protocol 5", result[2])
@@ -85,7 +85,7 @@ class CommandTest(FakeTargetTest):
             with socket.create_connection(("127.0.0.1", port)):
                 result = run_host(port, "watch", "--timeout", "0.3")
         self.assert_reports_error(result)
-        self.assertIn("no connection to the Target within 0.3 s", result[2])
+        self.assertIn("no answer from 127.0.0.1.", result[2])
 
     def test_timeout_must_be_a_usable_time(self):
         for seconds in ("0", "-1", "nan", "inf", "86401", "soon"):
@@ -110,7 +110,10 @@ class ParseTest(unittest.TestCase):
     def test_messages_from_the_specification(self):
         self.assertEqual(
             parse(HELLO, "hello"),
-            Hello(fw="0.1.0", board="native_sim", zephyr="4.5.1", trace_buffer=None),
+            Hello(
+                fw="0.1.0", board="native_sim", zephyr="4.5.1", trace_buffer=None,
+                build="0123456789abcdef0123456789abcdef01234567",
+            ),  # fmt: skip
         )
         self.assertEqual(parse(BEAT_1, "beat"), Beat(seq=1, uptime_ms=1000))
 
@@ -124,14 +127,17 @@ class ParseTest(unittest.TestCase):
     def test_malformed_hello(self):
         for line in (
             BEAT_1,
-            HELLO.replace(b'"proto": 6, ', b""),
-            HELLO.replace(b'"proto": 6', b'"proto": "5"'),
-            HELLO.replace(b'"proto": 6', b'"proto": true'),
+            HELLO.replace(b'"proto": 7, ', b""),
+            HELLO.replace(b'"proto": 7', b'"proto": "5"'),
+            HELLO.replace(b'"proto": 7', b'"proto": true'),
             HELLO.replace(b'"fw": "0.1.0", ', b""),
             HELLO.replace(b'"0.1.0"', b"1"),
             HELLO.replace(b', "zephyr": "4.5.1"', b""),
             HELLO.replace(b'"4.5.1"', b"4.5"),
             HELLO.replace(b"native_sim", b"\\u001b[2J"),
+            HELLO.replace(b'"build"', b'"other"'),
+            HELLO.replace(b"01234567\"}", b"0123456\"}"),
+            HELLO.replace(b"abcdef", b"ABCDEF"),
         ):
             with self.subTest(line=line):
                 with self.assertRaises(ProtocolError) as raised:

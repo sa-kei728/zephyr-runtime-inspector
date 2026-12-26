@@ -17,7 +17,7 @@ from .backend import Backend, read_names
 from .boot import report
 from .compare import Limits, compare, limit, render, warnings
 from .connection import open_target, request_trace
-from .elf import ElfError, function_names, variable_names
+from .elf import ElfError, OtherBuild, check_build, function_names, variable_names
 from .history import History, HistoryError, default_file
 from .intervals import ThreadChoiceError, analyze, render as render_intervals
 from .measurement import from_messages
@@ -58,9 +58,33 @@ def watch(args):
             print(f"beat {beat.seq} at {beat.uptime_ms} ms", flush=True)
 
 
+class NamesFrom:
+    """The names in the file of --elf. A file that cannot be used is found before there is a connection."""
+
+    def __init__(self, file, find):
+        self.data = file.read_bytes() if file else None
+        self.names = find(self.data) if file else {}
+
+    def of(self, hello):
+        """Return the names, or none and a warning when the file is from another build than the firmware."""
+        try:
+            self.check(hello)
+        except OtherBuild as error:
+            print(f"warning: names are not shown: {error}", file=sys.stderr)
+            return {}
+        return self.names
+
+    def check(self, hello):
+        if self.data is not None:
+            check_build(self.data, hello.build)
+
+
 def boot(args):
-    names = function_names(args.elf.read_bytes()) if args.elf else {}
+    elf = NamesFrom(args.elf, function_names)
     with connect(args) as (hello, messages, _):
+        if args.save:
+            elf.check(hello)  # do not keep wrong names
+        names = elf.of(hello)
         records, inits = next(messages)
         if not isinstance(records, Boot):
             sys.exit("error: the firmware has no boot records. Build it with CONFIG_ZRI_BOOT=y.")
@@ -82,9 +106,10 @@ def looks(messages, kind):
         yield from (message for message in messages if isinstance(message[0], kind))
 
 
-def show_looks(args, kind, error, table):
-    """Show a table for each two looks in a row."""
-    with connect(args) as (_, messages, _):
+def show_looks(args, kind, error, table_for):
+    """Show a table for each two looks in a row. table_for(hello) gives the function that makes it."""
+    with connect(args) as (hello, messages, _):
+        table = table_for(hello)
         found = looks(messages, kind)
         first = next(found, None)
         if first is None:
@@ -97,16 +122,19 @@ def threads(args):
     def table(before, after):
         return thread_table(compare_samples(before, after), after[0].lost, args.stack_limit)
 
-    show_looks(args, Threads, "the firmware does not report its threads. Build it with CONFIG_ZRI_THREADS=y.", table)
+    error = "the firmware does not report its threads. Build it with CONFIG_ZRI_THREADS=y."
+    show_looks(args, Threads, error, lambda _: table)
 
 
 def metrics(args):
-    names = variable_names(args.elf.read_bytes()) if args.elf else {}
+    elf = NamesFrom(args.elf, variable_names)
 
-    def table(before, after):
-        return render_metrics(compare_looks(before, after, names))
+    def table_for(hello):
+        names = elf.of(hello)
+        return lambda before, after: render_metrics(compare_looks(before, after, names))
 
-    show_looks(args, Metrics, "the firmware does not report metrics. Build it with CONFIG_ZRI_METRICS=y.", table)
+    error = "the firmware does not report metrics. Build it with CONFIG_ZRI_METRICS=y."
+    show_looks(args, Metrics, error, table_for)
 
 
 def understands_escapes(output):

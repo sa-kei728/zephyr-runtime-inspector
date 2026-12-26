@@ -4,11 +4,12 @@ Everything received from the network is checked here.
 """
 
 import json
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import BinaryIO
 
-PROTO = 6
+PROTO = 7
 MAX_LINE = 4096
 
 SOURCES = ("heap", "slab", "cpu", "stats", "net")
@@ -21,6 +22,7 @@ ADDRESS = UINT64
 STACK = range(1, 2**32)
 TRACE_BUFFER = range(1, 2**26 + 1)  # up to the largest CONFIG_ZRI_TRACE_BUFFER_SIZE
 ADDRESS_SIZE = range(1, 2**8)
+BUILD_ID = re.compile("[0-9a-f]{40}")
 
 
 class ProtocolError(Exception):
@@ -37,6 +39,7 @@ class Hello:
     board: str
     zephyr: str
     trace_buffer: int | None  # bytes. None: the firmware cannot record a trace
+    build: str  # the build ID that the linker gave to the firmware, in hex
 
 
 @dataclass(frozen=True)
@@ -185,6 +188,7 @@ def _hello(message):
         board=field(message, "board", str),
         zephyr=field(message, "zephyr", str),
         trace_buffer=or_none(number, message, "trace_buffer", TRACE_BUFFER),
+        build=build_id(message),
     )
 
 
@@ -272,6 +276,13 @@ PARSERS = {
     "beat": _beat,
     "trace": _trace,
 }
+
+
+def build_id(message):
+    build = field(message, "build", str)
+    if not BUILD_ID.fullmatch(build):
+        raise ProtocolError(f"not a build ID: {build!r}")
+    return build
 
 
 def source(name):

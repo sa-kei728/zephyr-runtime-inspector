@@ -1,6 +1,7 @@
 """Runs zri serve with a Target that the browser tests can stop and start.
 
-Prints the port of zri serve, and then reads one command per line: "stop" or "start".
+Prints the port of zri serve, and then reads one command per line:
+"stop", "start", or "rebuild", which replaces the ELF file with that of another build.
 Ends when its input ends, so that nothing stays behind when a test is aborted.
 """
 
@@ -20,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
 
 from fake_zephyr import make_tree  # noqa: E402
 from host_cli import start_zri  # noqa: E402
-from test_f02_host import FUNC, boot_messages, elf, line  # noqa: E402
+from test_f02_host import FUNC, OTHER_BUILD, boot_messages, elf, line  # noqa: E402
 from test_f04_host import sample, thread  # noqa: E402
 from test_f07_host import OBJECT, heap, look, metric  # noqa: E402
 from test_f08_host import HELLO_WITH_TRACE, TRACE, TRACE_MESSAGE  # noqa: E402
@@ -64,7 +65,7 @@ def looks():
 def write_old_run(file):
     """Save a day of other firmware, with a load that is high only once, and an hour without data."""
     history = History(file, 10**9)
-    history.connected(Origin("192.0.2.1:4243", Hello("0.0.9", "frdm_mcxn947", "4.5.1", None)))
+    history.connected(Origin("192.0.2.1:4243", Hello("0.0.9", "frdm_mcxn947", "4.5.1", None, OTHER_BUILD)))
     start = datetime.now(timezone.utc) - timedelta(days=2)
     load, reads = Name("cpu", "0", "0", "percent"), Name("stats", "0x9999", "sensor", "reads")
     for minute in range(24 * 60):
@@ -113,7 +114,8 @@ def main():
     target.start()
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder, "zephyr.elf")
-        path.write_bytes(elf(("spi_init", 8961, FUNC, 1), ("demo_heap", 0x1000, OBJECT, 1)))
+        symbols = ("spi_init", 8961, FUNC, 1), ("demo_heap", 0x1000, OBJECT, 1)
+        path.write_bytes(elf(*symbols))
         file = Path(folder, "history.sqlite")
         write_old_run(file)
         backend = start_zri(
@@ -124,8 +126,13 @@ def main():
         try:
             greeting = backend.stdout.readline()
             print(json.dumps({"port": int(greeting.split(":")[2].split("/")[0])}), flush=True)
+            commands = {
+                "stop": target.stop,
+                "start": target.start,
+                "rebuild": lambda: path.write_bytes(elf(*symbols, build=OTHER_BUILD)),
+            }
             for command in sys.stdin:
-                {"stop": target.stop, "start": target.start}[command.strip()]()
+                commands[command.strip()]()
                 print("done", flush=True)
         finally:
             backend.kill()

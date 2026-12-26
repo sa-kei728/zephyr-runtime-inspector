@@ -48,7 +48,11 @@ export function BootCard({ boot }: { boot: Boot }) {
         <button type="button" disabled={!boot.result} onClick={() => save(boot)}>
           Save this result
         </button>
-        {!boot.result && <span className="note">To save and compare it, start zri serve with --elf.</span>}
+        {!boot.result && (
+          <span className="note">
+            To save and compare it, start zri serve with --elf and the file from the build that is running.
+          </span>
+        )}
       </p>
       <div className="scroll-x">
         <table>

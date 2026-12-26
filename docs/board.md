@@ -100,7 +100,7 @@ Each thread needs more stack while recording, up to 172 bytes more in QEMU. Chec
 
 ### What it costs
 
-On FRDM-MCXN947, everything together adds 33,104 bytes of ROM and 26,344 bytes of RAM to the same app without it. 16,384 bytes of this RAM are the trace buffer. These are the sizes of a build. Nobody has measured the CPU time on real hardware yet. The [specification](features/F06-hardware.md) (Japanese) has the numbers of each part.
+On FRDM-MCXN947, everything together adds 33,308 bytes of ROM and 26,344 bytes of RAM to the same app without it. 16,384 bytes of this RAM are the trace buffer. These are the sizes of a build. Nobody has measured the CPU time on real hardware yet. The [specification](features/F06-hardware.md) (Japanese) has the numbers of each part.
 
 ## Connect it to the network
 

@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 
 from fake_zephyr import make_tree
 from host_cli import HOST_DIR, Backend, FakeTargetTest, run_host
-from test_f02_host import HELLO, line
+from test_f02_host import BUILD, HELLO, line
 from test_f04_host import sample, thread
 from test_f07_host import heap, look, metric
 from test_f08_host import HELLO_WITH_TRACE, TRACE, TRACE_MESSAGE, ServeTest, beat
@@ -242,7 +242,7 @@ class OtherTarget(FakeTargetTest):
 
 
 START = datetime(2026, 1, 1, tzinfo=timezone.utc)
-ORIGIN = Origin("192.0.2.1:4243", Hello("0.1.0", "board", "4.5.1", None))
+ORIGIN = Origin("192.0.2.1:4243", Hello("0.1.0", "board", "4.5.1", None, BUILD))
 
 
 class FileTest(unittest.TestCase):

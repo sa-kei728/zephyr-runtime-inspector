@@ -3,12 +3,13 @@
 import json
 import re
 import struct
+import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from host_cli import FakeTargetTest, finish, run_host, shown_steps
+from host_cli import HOST_DIR, FakeTargetTest, finish, run_host, shown_steps
 from zephyr_target import (
     build,
     needs_zephyr,
@@ -18,6 +19,10 @@ from zephyr_target import (
     symbols,
     west,
 )
+
+sys.path.insert(0, str(HOST_DIR))
+
+from zri.elf import build_id  # noqa: E402
 
 APP = Path(__file__).resolve().parent / "boot_app"
 DEMO = Path(__file__).resolve().parent.parent / "target" / "app"
@@ -76,8 +81,8 @@ class BootTest(FakeTargetTest):
     def boot_in_qemu(self, executable):
         """Show the boot of a firmware that prints its report on the console."""
         console = run_in_qemu(executable.parent.parent, "end of report")
-        hello = {"type": "hello", "proto": 6, "fw": "0.1.0", "board": "qemu", "zephyr": "4.5.1",
-                 "trace_buffer": None}  # fmt: skip
+        hello = {"type": "hello", "proto": 7, "fw": "0.1.0", "board": "qemu", "zephyr": "4.5.1",
+                 "trace_buffer": None, "build": build_id(executable.read_bytes())}  # fmt: skip
         report = "".join(line for line in console if line.startswith("{"))
         host, _ = self.serve(f"{json.dumps(hello)}\n{report}".encode(), "boot", "--elf", executable)
         return self.succeeded(finish(host))

@@ -7,7 +7,8 @@ menuconfig ZRI_AGENT
 	  reach the port can read the reports and start recordings. Enable
 	  this only in development builds, on a network that you trust.
 	  The application needs a VERSION file, which gives the firmware
-	  version. When disabled, nothing of the agent is compiled.
+	  version. When disabled, nothing of the agent is compiled. The linker
+	  must know --build-id, as GNU ld and LLD do.
 
 if ZRI_AGENT
 

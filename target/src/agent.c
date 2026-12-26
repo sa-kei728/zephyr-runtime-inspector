@@ -7,6 +7,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/printk.h>
+#include <zephyr/sys/util.h>
 #include <zephyr/version.h>
 
 #include "boot.h"
@@ -23,10 +24,14 @@ LOG_MODULE_REGISTER(zri_agent);
 #define TRACE_BUFFER "null"
 #endif
 
-static const char hello[] = "{\"type\": \"hello\", \"proto\": 6, \"fw\": \"" APP_VERSION_STRING
+/* The build ID follows. It is not known before the firmware is linked. */
+static const char hello[] = "{\"type\": \"hello\", \"proto\": 7, \"fw\": \"" APP_VERSION_STRING
 			    "\", \"board\": \"" CONFIG_BOARD
 			    "\", \"zephyr\": \"" KERNEL_VERSION_STRING
-			    "\", \"trace_buffer\": " TRACE_BUFFER "}\n";
+			    "\", \"trace_buffer\": " TRACE_BUFFER ", \"build\": \"";
+
+#define BUILD_ID_SIZE 20
+extern const uint8_t zri_build_id[]; /* from build_id.ld */
 
 #ifdef CONFIG_ZRI_AGENT_PRIORITY_OVERRIDE
 #define AGENT_PRIORITY CONFIG_ZRI_AGENT_PRIORITY
@@ -154,12 +159,22 @@ static int serve_requests(struct input *input)
 	return request;
 }
 
+static int send_hello(void)
+{
+	char rest[2 * BUILD_ID_SIZE + sizeof("\"}\n")];
+	const size_t len = bin2hex(zri_build_id, BUILD_ID_SIZE, rest, sizeof(rest));
+	int err = zri_transport_send(hello, strlen(hello));
+
+	strcpy(&rest[len], "\"}\n");
+	return err != 0 ? err : zri_transport_send(rest, strlen(rest));
+}
+
 static void serve_peer(void)
 {
 	struct input input = {.len = 0};
 	char beat[80];
 	uint32_t seq = 0;
-	int err = zri_transport_send(hello, strlen(hello));
+	int err = send_hello();
 
 	if (IS_ENABLED(CONFIG_ZRI_BOOT) && err == 0) {
 		err = zri_boot_report(zri_transport_send);
