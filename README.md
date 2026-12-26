@@ -14,12 +14,14 @@
 | Firmware comparison | What got slower after this update? |
 | Thread monitoring over TCP/IP | How much CPU and stack does each thread use, on a device without a debug probe? |
 | Scheduling analysis | Why does my periodic thread run late? |
+| Zephyr's own metrics (planned) | How do memory, CPU load, network statistics, and my own counters change? |
+| Web dashboard (planned) | Can I see all of this in a browser, and look back at it later? |
 
 Development starts on Zephyr's `native_sim` and QEMU, and moves to real hardware later. Timings measured on simulators do not represent the performance of real hardware.
 
 ## Existing tools
 
-Zephyr already has good tools for many of these questions, and this project does not try to replace them. The [guide](docs/guide/README.md) helps you pick one and get started. For example, if you have a debug probe and want to watch threads, use [ZView](docs/guide/zview.md).
+Zephyr already has good tools for many of these questions, and this project does not try to replace them. The metrics that Zephyr itself collects will be read through its public APIs, not measured again. The [guide](docs/guide/README.md) helps you pick one and get started. For example, if you have a debug probe and want to watch threads, use [ZView](docs/guide/zview.md).
 
 ## Try it
 

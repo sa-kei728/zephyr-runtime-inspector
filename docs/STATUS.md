@@ -16,10 +16,21 @@
 | [F04](features/F04-thread-monitor.md) | ネットワーク経由のスレッド監視 | 完了 |
 | [F05](features/F05-scheduling.md) | スケジューリング分析 | 完了 |
 | [F06](features/F06-hardware.md) | 実機対応 | 作業中 |
+| [F07](features/F07-standard-metrics.md) | Zephyr標準のメトリクス | 未着手 |
+| [F08](features/F08-backend.md) | WebUIのバックエンド | 未着手 |
+| [F09](features/F09-dashboard.md) | Webダッシュボード | 未着手 |
+| [F10](features/F10-history.md) | メトリクスの履歴 | 未着手 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
 
 ## 次の一手
+
+ボードを待つ間、Zephyr標準のメトリクスとWebダッシュボードを、F07、F08、F09、F10の順に進める。どれもボードなしで進められる。
+
+1. [F07](features/F07-standard-metrics.md)の試作で、5種類のメトリクスを`native_sim`とQEMUで読めることを確かめる。
+2. 試作の結果でF07の仕様を直し、実装する。
+
+ボードが届いたら、F06を先に進める。
 
 [F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
 
@@ -33,6 +44,7 @@
 | 内容 | 決める時期 |
 |---|---|
 | 計測機能の有無によるCPU使用率の差の測り方 | 実機でF02からF05が動いた後 |
+| 標準のメトリクスの上限と、履歴に保存する量の上限 | F07でデータ量を測った後 |
 | 手引きのうち、デバッグプローブと実機が必要な手順の確認 | F06で実機を使えるようになった後 |
 
 ## 再開の手順
@@ -67,6 +79,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-26: 要求仕様を見直し、Zephyr標準のメトリクスとWebダッシュボードを加えた(REQ-015からREQ-027、F07からF10、[D-030からD-033](decisions.md))。実装はまだ。
 - 2026-12-26: 実機を、ルーターのない閉じたネットワークでも使えるように、固定のIPアドレスを加えた([D-029](decisions.md))。QEMUで確かめ、実機では未確認。
 - 2026-12-26: F06の購入物を組み立てた状態で確かめ直し、配線とPicoのファームウェアの指定を直した。部品を確かめる手順をスキルにした([D-028](decisions.md))。
 - 2026-12-26: F06-2の計測器をRaspberry Pi Pico Hに決め、起動の信号を`target/app`に加えた([D-027](decisions.md))。`native_sim`で確かめ、実機では未確認。
