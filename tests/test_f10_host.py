@@ -43,6 +43,11 @@ class HistoryTest(ServeTest):
     def runs(self, backend, count=1):
         return backend.wait_for("history", lambda history: len(history["runs"]) == count)["runs"]
 
+    def send_later(self, client, data):
+        """The clock of Windows has steps of 16 ms. Looks in the same step would become one point."""
+        time.sleep(0.05)
+        client.sendall(data)
+
     def points(self, backend, run, value, **changes):
         query = {"run": run, "from_ms": 0, "to_ms": 2**62, "points": 5000, **value, **changes}
         status, answer = backend.get(f"history/points?{urlencode(query)}")
@@ -64,9 +69,8 @@ class HistoryTest(ServeTest):
         backend, client = self.start(
             HELLO + sample(1000, thread("net", 100)) + report(1000, reads=5)
         )
-        client.sendall(
-            sample(2000, thread("idle", 900, id=1), thread("net", 200))
-            + report(2000, used=300, reads=9)
+        self.send_later(
+            client, sample(2000, thread("idle", 900, id=1), thread("net", 200)) + report(2000, used=300, reads=9)
         )
         history = backend.wait_for("history", lambda history: history["runs"])
         self.assertEqual((history["file"], history["limit_bytes"], history["error"]), (str(self.file), 10**9, None))
@@ -91,7 +95,7 @@ class HistoryTest(ServeTest):
 
     def test_f10_1_and_f10_4_after_the_host_was_killed(self):
         backend, client = self.start(HELLO + report(1000, used=100))
-        client.sendall(report(2000, used=200))
+        self.send_later(client, report(2000, used=200))
         [run] = self.runs(backend)
         self.wait_for_values(backend, run["run"], HEAP, [100, 200])
         backend.process.kill()
@@ -134,7 +138,7 @@ class HistoryTest(ServeTest):
         client.close()
         client = self.accept(HELLO + report(501_000, reads=50))
         backend.wait_for("target", lambda target: target["uptime_ms"] == 501_000)
-        client.sendall(report(502_000, reads=52))
+        self.send_later(client, report(502_000, reads=52))
         points = self.wait_for_values(backend, run, READS, [5, 50, 52])
         self.assertEqual([p["starts_segment"] for p in points], [True, True, False])
         self.wait_for_values(backend, run, READS, [2], show="change")  # not across the gap
