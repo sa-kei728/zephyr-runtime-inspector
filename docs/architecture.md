@@ -1,6 +1,6 @@
 # 全体仕様
 
-実装済みなのは、F01の接続部分、F02の起動時間の分析、F03の保存と比較、F04のスレッド監視、F05のスケジューリング分析です。実装しながら更新します。
+実装済みなのは、F01の接続部分、F02の起動時間の分析、F03の保存と比較、F04のスレッド監視、F05のスケジューリング分析です。標準のメトリクス(F07)、バックエンド(F08)、ダッシュボード(F09)、履歴(F10)は計画の段階です。実装しながら更新します。
 
 ## 構成
 
@@ -15,6 +15,26 @@ flowchart LR
   agent -- "TCP/IP" --> collector
 ```
 
+F07からF10で、次の形に広げます(未実装)。
+
+```mermaid
+flowchart LR
+  subgraph target["Target(Zephyr)"]
+    standard["Zephyr標準のメトリクス"] --> agent["Agent"]
+    hooks["計測フック"] --> agent
+  end
+  subgraph host["Host(開発PC)"]
+    backend["バックエンド(zri serve)"] --> db[("SQLite")]
+    cli["CLI"]
+    web["ブラウザーの画面"]
+  end
+  agent -- "TCP/IP(1本)" --> backend
+  agent -. "TCP/IP" .-> cli
+  backend -- "HTTP" --> web
+```
+
+Targetは一度に1つの相手だけを扱います。バックエンドがその1本を持ち、複数の画面に配ります。バックエンドの実行中は、CLIから同じTargetにつなげません。バックエンドとCLIは、受信と分析に同じ処理を使います。
+
 | Targetが行うこと | Hostが行うこと |
 |---|---|
 | イベントの収集と時刻の付与 | 受信とデータの解釈 |
@@ -27,6 +47,7 @@ FWへの影響を抑えるため、Targetでは集計や整形をしません。
 
 - **Zephyr本体は変更しない。** Zephyrモジュールとして組み込み、公開されたフックとAPIだけを使います。
 - **TargetがTCPサーバーになる。** Hostが機器のアドレスを指定して接続します。
+- **Zephyr標準のメトリクスは作り直さない。** 公開APIで読んだ値を、そのまま送ります([D-030](decisions.md))。
 - **収集と通信を分ける。** UARTやRTTに対応するときに、収集側を書き直さずに済むようにします(REQ-002)。
 - **データに形式の版番号を含める。** TargetとHostの版が違うことを検出できるようにします。
 
@@ -38,8 +59,8 @@ FWへの影響を抑えるため、Targetでは集計や整形をしません。
 
 | 環境 | 用途 | 使えないもの |
 |---|---|---|
-| native_sim | F01、F02、F03、F05の開発と自動テスト | Thread Analyzer(`depends on !ARCH_POSIX`のため) |
-| QEMU | F04とF05の開発と自動テスト | IPv6(QEMUのユーザーモードネットワークの制限) |
+| native_sim | F01、F02、F03、F05の開発と自動テスト。F07からF10でも使う予定 | Thread Analyzer(`depends on !ARCH_POSIX`のため)、CPUの負荷(時間が進まないため) |
+| QEMU | F04とF05の開発と自動テスト。F07からF10でも使う予定 | IPv6(QEMUのユーザーモードネットワークの制限) |
 | 実機 | 性能の計測、F06 | - |
 
 **native_simとQEMUの計測値は、実機の性能を表しません。** 特にnative_simの時間はシミュレーション上のもので、通常のコードを実行しても進みません。この2つは、ツールが正しく動くかを確かめるために使います。
@@ -50,7 +71,8 @@ FWへの影響を抑えるため、Targetでは集計や整形をしません。
 
 ```text
 target/    ZephyrモジュールとAgent(C)
-host/      Collector、分析、表示(Python)
+host/      Collector、分析、表示、バックエンド(Python)
+web/       ダッシュボードの画面(TypeScript、F09で追加)
 tests/     自動テスト
 docs/      文書
 scripts/   開発用スクリプト
