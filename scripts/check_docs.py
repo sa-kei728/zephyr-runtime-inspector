@@ -39,16 +39,18 @@ def read_requirements(root, problems):
         if not REQ_ID.fullmatch(row[0]):
             continue
         req = row[0]
-        if len(row) != 4:
-            problems.append(f"requirements.md: {req} needs 4 columns, found {len(row)}")
+        if len(row) != 5:
+            problems.append(f"requirements.md: {req} needs 5 columns, found {len(row)}")
             continue
         if req in requirements:
             problems.append(f"requirements.md: {req} is defined twice")
-        if row[2] == WITHDRAWN:
+        if not row[2]:
+            problems.append(f"requirements.md: {req} has no reason")
+        if row[3] == WITHDRAWN:
             requirements[req] = None
             continue
-        features = set(FEATURE_ID.findall(row[3]))
-        if not features and row[3] != GUIDE:
+        features = set(FEATURE_ID.findall(row[4]))
+        if not features and row[4] != GUIDE:
             problems.append(f"requirements.md: {req} is not covered by any feature")
         requirements[req] = features
     if not requirements:

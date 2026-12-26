@@ -11,10 +11,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from check_docs import check  # noqa: E402
 
 REQUIREMENTS = """
-| ID | 要求 | 優先度 | 対応 |
-|---|---|---|---|
-| REQ-001 | a | 必須 | F01 |
-| REQ-002 | b | 必須 | 手引き |
+| ID | 要求 | 理由 | 優先度 | 対応 |
+|---|---|---|---|---|
+| REQ-001 | a | r | 必須 | F01 |
+| REQ-002 | b | r | 必須 | 手引き |
 """
 FEATURE = """
 | 項目 | 内容 |
@@ -60,7 +60,7 @@ class CheckDocsTest(unittest.TestCase):
         self.assert_problem("REQ-009 is not defined")
 
     def test_requirement_missing_from_feature(self):
-        self.write("docs/requirements.md", REQUIREMENTS + "| REQ-003 | c | 必須 | F01 |\n")
+        self.write("docs/requirements.md", REQUIREMENTS + "| REQ-003 | c | r | 必須 | F01 |\n")
         self.assert_problem("F01: REQ-003 is missing")
 
     def test_feature_missing_from_requirement(self):
@@ -72,15 +72,19 @@ class CheckDocsTest(unittest.TestCase):
         self.assert_problem("points to F02, which has no specification")
 
     def test_uncovered_requirement(self):
-        self.write("docs/requirements.md", REQUIREMENTS + "| REQ-003 | c | 必須 | - |\n")
+        self.write("docs/requirements.md", REQUIREMENTS + "| REQ-003 | c | r | 必須 | - |\n")
         self.assert_problem("REQ-003 is not covered")
 
     def test_duplicate_requirement(self):
-        self.write("docs/requirements.md", REQUIREMENTS + "| REQ-001 | c | 必須 | F01 |\n")
+        self.write("docs/requirements.md", REQUIREMENTS + "| REQ-001 | c | r | 必須 | F01 |\n")
         self.assert_problem("REQ-001 is defined twice")
 
+    def test_requirement_without_a_reason(self):
+        self.write("docs/requirements.md", REQUIREMENTS + "| REQ-003 | c | | 必須 | 手引き |\n")
+        self.assert_problem("REQ-003 has no reason")
+
     def test_withdrawn_requirement_needs_no_feature(self):
-        self.write("docs/requirements.md", REQUIREMENTS + "| REQ-003 | c | 取り下げ | - |\n")
+        self.write("docs/requirements.md", REQUIREMENTS + "| REQ-003 | c | r | 取り下げ | - |\n")
         self.assertEqual(check(self.root), [])
 
     def test_unknown_state(self):

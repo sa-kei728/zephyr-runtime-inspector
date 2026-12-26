@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 状態 | 完了 |
-| 対応する要求 | REQ-018, REQ-019, REQ-020, REQ-021 |
+| 対応する要求 | REQ-018, REQ-019, REQ-020, REQ-021, REQ-036 |
 | テスト | `tests/test_f08_host.py`, `tests/test_f08_target.py` |
 
 ## 目的

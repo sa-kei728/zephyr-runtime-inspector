@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 状態 | 完了 |
-| 対応する要求 | REQ-022, REQ-023, REQ-024, REQ-025 |
+| 対応する要求 | REQ-022, REQ-023, REQ-024, REQ-025, REQ-035, REQ-037 |
 | テスト | `tests/test_f09_host.py`, `web/src/dashboard.test.ts`, `web/src/plot.test.ts`, `web/src/App.test.tsx`, `web/src/boot.test.tsx`, `tests/test_make_release.py`, `tests/test_release_notes.py`, `web/e2e/dashboard.spec.ts` |
 
 ## 目的
@@ -87,4 +87,4 @@ F09-5を除き、`web/e2e/dashboard.spec.ts`が、代わりのTargetにつない
 
 - 受け取った`trace.json`を、Perfettoのサイトで開くこと。
 - FirefoxとSafariでの表示は確かめていない。
-- 値が数百ある大きなFWでの、画面の重さ。
+- 値が数百ある大きなFWでの、画面の重さ。[F12](F12-large-firmware.md)で確かめる。

@@ -22,6 +22,7 @@ Run them on Linux or WSL2.
 ## Working rules
 
 - Keep each change small and limited to the request.
+- Before you add or change a requirement, and when you review the requirements, follow `.claude/skills/refine-requirements/SKILL.md` and update the indicators in `docs/requirements.md`.
 - Update the specification, the tests, and the code in the same change.
 - Before you plan, specify, or build a feature or change a requirement or a specification, and again before you report it as done, follow `.claude/skills/spec-consistency/SKILL.md`. Write the result in the pull request under `仕様の整合`.
 - Set a feature to `完了` only when its specification lists the test files, those tests name every acceptance condition, and they have passed.
