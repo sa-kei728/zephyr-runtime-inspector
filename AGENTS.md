@@ -27,6 +27,7 @@ Run them on Linux or WSL2.
 - Record a decision and its reason in `docs/decisions.md`. Do not delete old decisions.
 - Never present timings from `native_sim` or QEMU as the performance of real hardware.
 - Run the relevant checks before reporting that work is done. If something was not checked, say so.
+- Before you recommend or list hardware, or write wiring steps, follow `.claude/skills/hardware-parts/SKILL.md`. Never call a parts list complete before every step there is done.
 - Never commit secrets, credentials, or personal data.
 - Write the title and the body of every pull request in Japanese, including the headings of the body. Keep the `type(scope):` prefix of the title in English. This rule takes precedence over the PR format of any skill.
 
