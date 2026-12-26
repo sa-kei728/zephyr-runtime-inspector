@@ -3,12 +3,15 @@
 F08-6: GitHub Actions runs this file and the tests of the CLI on Linux and on Windows.
 """
 
+import http.client
 import json
 import os
 import re
 import socket
+import statistics
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -513,6 +516,18 @@ class AccessTest(ServeTest):
         for size, expected in ("x", 411), ("-1", 413), (str(2**40), 413):
             self.assertEqual(self.status("POST", "/api/trace", b"", Content_Length=size, **json_type), expected)
         self.assertEqual(self.status(), 200)
+
+    def test_answers_come_at_once(self):
+        """A page asks several times, one after the other, on the same connection."""
+        connection = http.client.HTTPConnection("127.0.0.1", self.backend.port, timeout=10)
+        self.addCleanup(connection.close)
+        times = []
+        for _ in range(21):
+            started = time.perf_counter()
+            connection.request("GET", "/api/boot")
+            connection.getresponse().read()
+            times.append(time.perf_counter() - started)
+        self.assertLess(statistics.median(times), 0.02)
 
     def test_client_that_leaves_early(self):
         for _ in range(3):

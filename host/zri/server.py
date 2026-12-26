@@ -91,6 +91,7 @@ class Server(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 60  # for a client that stops in the middle of a request
+    disable_nagle_algorithm = True  # it would hold back the body for 40 ms, until the client confirms the headers
 
     def do_GET(self):
         self._answer(self._get)

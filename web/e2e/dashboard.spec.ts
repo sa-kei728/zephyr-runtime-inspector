@@ -1,53 +1,8 @@
 // The built dashboard in a real browser, with zri serve and a stand-in for the Target.
 
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
-import { expect, test as base, type Page } from "@playwright/test";
-
-// The command that starts Python. On Windows with Python only in WSL2: wsl -d Ubuntu-24.04 -- python3
-const [command, ...options] = (process.env.ZRI_PYTHON ?? "python3").split(" ");
-
-interface Backend {
-  url: string;
-  target: string; // the address of the first target
-  other: string;
-  tell: (command: "stop" | "start" | "rebuild") => Promise<void>;
-}
-
-const test = base.extend<{ backend: Backend; hasTarget: boolean }>({
-  hasTarget: [true, { option: true }],
-  backend: async ({ page, hasTarget }, use) => {
-    const process = spawn(command!, [...options, "e2e/backend.py", ...(hasTarget ? [] : ["no-target"])], {
-      cwd: fileURLToPath(new URL("..", import.meta.url)),
-      stdio: ["pipe", "pipe", "inherit"],
-    });
-    const lines = createInterface({ input: process.stdout })[Symbol.asyncIterator]();
-    const { port, target, other } = JSON.parse((await lines.next()).value ?? "");
-    const url = `http://127.0.0.1:${port}/`;
-    // WSL2 takes a moment to open the port to Windows.
-    await expect(async () => expect((await fetch(url)).ok).toBe(true)).toPass();
-    const problems: string[] = [];
-    page.on("pageerror", (error) => problems.push(String(error)));
-    page.on("console", (message) => {
-      if (/Content Security Policy|Warning:/.test(message.text())) problems.push(message.text());
-    });
-    await use({
-      url,
-      target: `127.0.0.1:${target}`,
-      other: `127.0.0.1:${other}`,
-      tell: async (text) => {
-        process.stdin.write(`${text}\n`);
-        await lines.next();
-      },
-    });
-    process.stdin.end();
-    await once(process, "exit");
-    expect(problems).toEqual([]);
-  },
-});
+import type { Page } from "@playwright/test";
+import { expect, test } from "./backend.ts";
 
 const row = (page: Page, name: string) => page.getByRole("row").filter({ has: page.getByText(name, { exact: true }) });
 
@@ -185,7 +140,7 @@ test("F11-3, F11-4: what to check when the target or the ELF file is not right",
 });
 
 test.describe("without a target", () => {
-  test.use({ hasTarget: false });
+  test.use({ mode: "no-target" });
 
   test("F11-1: the history and saved results can be looked at, and a target chosen", async ({ page, backend }) => {
     await page.goto(`${backend.url}#/history`);

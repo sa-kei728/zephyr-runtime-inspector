@@ -23,6 +23,12 @@ npm test        # parts of the page, without a browser
 npm run e2e     # the built page in a real browser, with zri serve
 ```
 
+`npm run e2e` takes about two minutes. Most of it is the test of a firmware with many values, which runs alone after the others because it measures times. After you change how the page draws or updates values, run that test with the real limits. It takes about 12 minutes, and nothing else should run on the computer:
+
+```sh
+ZRI_LARGE_MINUTES=10 npx playwright test --project=large --no-deps
+```
+
 Before the first `npm run e2e`, install the browser with `npx playwright install chromium --only-shell`. These tests need Python 3.12 or later, but no firmware. To test an unpacked release instead of `host/`, name its folder in `ZRI_HOST_DIR`. If Python is not `python3`, or only in WSL2, name the command in `ZRI_PYTHON`:
 
 ```powershell
