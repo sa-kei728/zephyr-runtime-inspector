@@ -78,6 +78,8 @@ python3 -m zri intervals ~/trace main --zephyr ~/zephyrproject/zephyr
 
 接続に認証と暗号化はありません。ポートに届く相手は、誰でもデータを読み、記録を始められます。Agentは、開発用のビルドでだけ有効にし、信頼できるネットワークで使ってください。
 
+`python3 -m zri`のコマンドは、Python 3.12以降を入れたWindowsでも動きます。Pythonの入れ方に応じて、`py -m zri`か`python -m zri`で起動してください。FWのビルドには、LinuxかWSL2が必要です。
+
 `zephyr.exe`は、名前は`.exe`ですがLinuxの実行ファイル(ELF形式)です。Zephyrは`native_sim`のビルド結果にこの名前を付けます。同じ場所にできる`zephyr.elf`は途中で作られるファイルで、実行できません。
 
 ## 開発
@@ -89,7 +91,7 @@ python3 scripts/check_docs.py          # 要求、機能、テスト、リンク
 python3 -m unittest discover tests     # テスト
 ```
 
-GitHub Actionsでも、プルリクエストごとと`main`の更新時に、すべてを実行します。
+GitHub Actionsでも、プルリクエストごとと`main`の更新時に、すべてを実行します。Zephyrがいらないテストは、Windowsでも実行します。
 
 作業を始める前に、[現在の状況](docs/STATUS.md)を読んでください。
 

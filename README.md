@@ -78,6 +78,8 @@ In your own firmware, set `CONFIG_TRACING=y`, `CONFIG_TRACING_CTF=y`, `CONFIG_TR
 
 The connection has no authentication and no encryption. Anyone who can reach the port can read the reports and start recordings, so enable the agent only in development builds, on a network you trust.
 
+The `python3 -m zri` commands also run on Windows, with Python 3.12 or later. Start them with `py -m zri` or `python -m zri`, depending on how you installed Python. Building the firmware still needs Linux or WSL2.
+
 Despite its name, `zephyr.exe` is a Linux executable (ELF). Zephyr uses this name for `native_sim` builds. The `zephyr.elf` next to it is an intermediate file and cannot be run.
 
 ## Development
@@ -89,7 +91,7 @@ python3 scripts/check_docs.py          # requirements, features, tests, and link
 python3 -m unittest discover tests     # tests
 ```
 
-GitHub Actions runs all of them for every pull request and on `main`.
+GitHub Actions runs all of them for every pull request and on `main`. The tests that need no Zephyr run on Windows too.
 
 ## Documentation
 

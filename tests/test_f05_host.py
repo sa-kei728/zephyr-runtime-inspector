@@ -55,8 +55,9 @@ class ZephyrTest(FakeTargetTest):
 
     def assert_fails(self, result, *texts):
         self.assert_reports_error(result)
+        message = result[2].replace("\\\\", "\\")  # Python doubles them in the paths of its own errors
         for text in texts:
-            self.assertIn(str(text), result[2])
+            self.assertIn(str(text), message)
 
 
 class TraceCommandTest(ZephyrTest):

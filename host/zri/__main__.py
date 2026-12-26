@@ -6,6 +6,7 @@ import itertools
 import math
 import os
 import shutil
+import signal
 import socket
 import struct
 import sys
@@ -22,6 +23,11 @@ from .protocol import Beat, Boot, ProtocolError, Threads, Trace, read_messages
 from .result_file import ResultFileError, from_json, to_json
 from .threads import compare_samples, thread_table
 from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError
+
+if sys.platform == "win32":
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
 
 WORSE = 3  # exit code of compare
 LIMIT_HELP = f"exit with {WORSE} when a time grew by more than both limits (default: %(default)s)"
@@ -90,13 +96,27 @@ def threads(args):
         show_each(take(args.count, tables))
 
 
+def understands_escapes(output):
+    """Tell whether escape sequences work there. A Windows console shows them as text until they are turned on."""
+    if not output.isatty():
+        return False
+    if sys.platform != "win32":
+        return True
+    console = wintypes.HANDLE(msvcrt.get_osfhandle(output.fileno()))
+    mode = wintypes.DWORD()
+    ctypes.windll.kernel32.GetConsoleMode(console, ctypes.byref(mode))
+    enable_virtual_terminal_processing = 4
+    return bool(ctypes.windll.kernel32.SetConsoleMode(console, mode.value | enable_virtual_terminal_processing))
+
+
 def show_each(texts):
     """Print one text after another. On a terminal, each takes the place of the one before."""
+    can_replace = understands_escapes(sys.stdout)
     separator = ""
     for text in texts:
         print(separator + text, flush=True)
         separator = "\n"
-        if sys.stdout.isatty():
+        if can_replace:
             columns = shutil.get_terminal_size().columns
             height = sum(max(1, math.ceil(len(line) / columns)) for line in text.split("\n"))
             separator = f"\x1b[{height}F\x1b[J"  # go up to the first line, and erase from there
@@ -243,6 +263,12 @@ def main():
     args = parser.parse_args()
     if args.run is boot and args.save and not args.elf:
         boot_parser.error("--save needs --elf, because addresses differ in each build")
+    # Names come from the Target, and the encoding of a redirected output may not have all their characters.
+    sys.stdout.reconfigure(errors="backslashreplace")
+    if sys.platform == "win32":
+        # Python would act on Ctrl+C only after the wait for the Target, which may take minutes.
+        # Let Windows end the program at once instead.
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
     try:
         return args.run(args) or 0
     except (OSError, ProtocolError, ElfError, ResultFileError, ThreadChoiceError, ZephyrTreeError) as error:

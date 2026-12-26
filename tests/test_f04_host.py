@@ -4,6 +4,7 @@ import os
 import re
 import sys
 import unittest
+from unittest import mock
 
 from host_cli import HOST_DIR, FakeTargetTest, ThreadRow, finish, shown_threads, start_zri
 from test_f02_host import BEAT, HELLO, boot_messages, line
@@ -182,6 +183,14 @@ Not recorded: 3 more. Raise CONFIG_ZRI_THREADS_MAX to record them.
             with self.subTest(name):
                 host, _ = self.serve(HELLO + data, "threads")
                 self.assert_reports_error(finish(host))
+
+    def test_name_that_the_output_cannot_encode(self):
+        samples = sample(1, thread("caf\u00e9", 0)) + BEAT + sample(2, thread("caf\u00e9", 1))
+        with mock.patch.dict(os.environ, PYTHONIOENCODING="ascii"):
+            host, _ = self.serve(HELLO + samples, "threads", "--count", "1")
+        code, out, err = finish(host)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn(r"caf\xe9", out)
 
     @unittest.skipIf(sys.platform == "win32", "Windows has no pseudoterminals like this")
     def test_terminal_shows_only_the_last_table(self):

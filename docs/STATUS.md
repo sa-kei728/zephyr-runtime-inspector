@@ -66,6 +66,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-26: HostをWindowsで確かめ、`threads`の表示、Ctrl+C、文字コードの問題を直した([D-025](decisions.md))。
 - 2026-12-26: 文書の検査とすべてのテストを、GitHub Actionsで動かすようにした([D-024](decisions.md))。
 - 2026-12-26: 手引きのコマンドを`native_sim`とQEMUで実行して確かめた。ZViewをQEMUで使う手順が抜けていたので加えた。
 - 2026-12-26: Targetが黙ったらHostが終了するようにし([D-022](decisions.md))、認証は付けないと決めた([D-023](decisions.md))。F06の実機の候補を比べ、[issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8)に記録。
