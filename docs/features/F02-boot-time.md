@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 状態 | 完了 |
-| 対応する要求 | REQ-004, REQ-005, REQ-006 |
+| 対応する要求 | REQ-004, REQ-005, REQ-006, REQ-034 |
 | テスト | `tests/test_f02_host.py`, `tests/test_f02_target.py` |
 
 ## 目的
