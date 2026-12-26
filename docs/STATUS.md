@@ -27,7 +27,7 @@
 
 ボードなしで進められる機能は、すべて終わった。残りはF06だけで、ボードの到着を待っている。
 
-待つ間にできること: 履歴を含む版をリリースする。手順は[docs/releases/README.md](releases/README.md)にある。
+待つ間に、履歴を含む`v0.2.0`をリリースする。リリースノートは書いた。残りは、`main`へのタグのpush、下書きの確認、公開。手順は[docs/releases/README.md](releases/README.md)にある。
 
 [F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
 
@@ -76,6 +76,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-26: `v0.2.0`のリリースノートを書いた。`v0.1.0`のFW(`native_sim`)が今のHostにつながることも確かめた。タグはまだ。
 - 2026-12-26: F10の2回目。過去の記録を見る画面を作った。QEMUのデモで確かめ、実機では未確認。
 - 2026-12-26: F10の1回目。`zri serve`がメトリクスとスレッドの状態をSQLiteに保存し、APIで返すようにした([D-038](decisions.md))。`native_sim`とQEMUで確かめ、実機では未確認。
 - 2026-12-26: `v0.1.0`をプレリリースとして公開した。リリースノートを、手作業でも同じ内容で作れるようにした([D-037](decisions.md)、[手順](releases/README.md))。
