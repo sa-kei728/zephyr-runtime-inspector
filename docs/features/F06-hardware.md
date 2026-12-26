@@ -122,14 +122,16 @@ Zephyr v4.5.1のソースとボードの資料から読み取ったもので、�
 
 計測器には、Raspberry Pi Pico Hを使う。買うものは[issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8#issuecomment-8081434977)に書いた。FRDM-MCXN947で起動時間の一覧を取得した後に行う。**PicoとPulseViewを使う手順は、まだ誰も実行していない。** [sigrok-picoの説明書](https://github.com/pico-coder/sigrok-pico/blob/main/USER_GUIDE.md)を元に書いた。
 
-1. **Picoに書き込む。** PicoのBOOTSELボタンを押したままUSBをつなぎ、現れたドライブに[pico_baseline.uf2](https://github.com/pico-coder/sigrok-pico/tree/main/pico_sdk_sigrok/release)をコピーする。
+1. **Picoに書き込む。** PicoのBOOTSELボタンを押したままUSBをつなぎ、現れたドライブに[pico_rel3_baseline.uf2](https://github.com/pico-coder/sigrok-pico/tree/main/pico_sdk_sigrok/release)をコピーする。名前の似た`pico_baseline.uf2`は使わない。信号が4本以下のとき、8サンプル分の余分な時間が混ざることがある([不具合の報告](https://github.com/pico-coder/sigrok-pico/issues/75))。
 2. **PulseViewを入れる。** 安定版の0.4.2は対応していないので、[sigrokのダウンロードページ](https://sigrok.org/wiki/Downloads)から開発版(nightly)を入れる。
-3. **配線する。** 両方の電源を切り、次の2本をつなぐ。Picoの入力は3.3 Vまでなので、ほかの電圧のピンにつながない。Pico Hと抵抗はブレッドボードに挿す。はんだ付けは要らない。
+3. **配線する。** 両方の電源を切り、次の2本をつなぐ。Picoの入力は3.3 Vまでなので、ほかの電圧のピンにつながない。はんだ付けは要らない。
 
-   | FRDM-MCXN947 | Pico | 間に入れるもの |
+   | FRDM-MCXN947 | Pico H | 間に入れるもの |
    |---|---|---|
-   | ArduinoヘッダーのD2 | GP2 | 1 kΩの抵抗 |
-   | GND | GND | なし |
+   | D2(J1の6番、外側の列) | GP2(4番) | 1 kΩの抵抗 |
+   | GND(J2の14番、外側の列) | GND(3番) | なし |
+
+   Pico Hは、ブレッドボード(EIC-301)の中央の溝をまたいで、1番から20番のピンをC列に、残りをH列に挿す。両側に2穴ずつ残る。抵抗は、GP2と同じ行の穴と、端にあるXの列の間に挿す。D2からのワイヤも、Xの列に挿す。
 
 4. **記録する。** PulseViewでドライバー`raspberrypi_pico`とPicoのCOMポートを選ぶ。チャンネルはD2だけ、500 kHz、500万点(10秒)にする。トリガーは使わない。記録を始めてからSW1を押す。
 5. **パルスの長さを読む。** 最後に上がってから下がるまでの時間を測る。SW1を押している間はピンの電圧が決まらないので、その前の変化は無視する。刻みは2 µs。
