@@ -46,7 +46,7 @@ const test = base.extend<{ backend: Backend }>({
 
 const row = (page: Page, name: string) => page.getByRole("row").filter({ has: page.getByText(name, { exact: true }) });
 
-test("values are updated without a click", async ({ page, backend }) => {
+test("F09-1, F09-4: values are updated without a click", async ({ page, backend }) => {
   await page.goto(backend.url);
   await expect(page.getByText("Connected")).toBeVisible();
   await expect(page.getByText(/Firmware 0\.1\.0 on qemu_x86/)).toBeVisible();
@@ -77,7 +77,7 @@ test("any value can be followed", async ({ page, backend }) => {
   await expect(trend.getByRole("row")).not.toHaveCount(0);
 });
 
-test("a boot is saved and compared with that of the running firmware", async ({ page, backend }) => {
+test("F09-2: a boot is saved and compared with that of the running firmware", async ({ page, backend }) => {
   await page.goto(`${backend.url}#/boot`);
   await expect(row(page, "spi_init (spi@40008000)")).toContainText("5.000 msspi_init (spi@40008000)Failed (-5)");
   const saving = page.waitForEvent("download");
@@ -100,7 +100,7 @@ test("a boot is saved and compared with that of the running firmware", async ({ 
   await expect(comparison.getByRole("status")).toHaveText("Nothing got slower by more than allowed.");
 });
 
-test("a trace is recorded and saved", async ({ page, backend }) => {
+test("F09-6: a trace is recorded and saved", async ({ page, backend }) => {
   await page.goto(`${backend.url}#/trace`);
   await page.getByLabel(/Record for/).fill("3000");
   await page.getByRole("button", { name: "Start" }).click();
@@ -156,7 +156,7 @@ test("an old run can be looked at", async ({ page, backend }) => {
   await expect(run.locator("figcaption").nth(1)).toContainText("+2");
 });
 
-test("a target that stops and starts again", async ({ page, backend }) => {
+test("F09-3: a target that stops and starts again", async ({ page, backend }) => {
   await page.goto(backend.url);
   const line = page.getByTestId("line");
   // One segment: a move, a point, and at least two lines.

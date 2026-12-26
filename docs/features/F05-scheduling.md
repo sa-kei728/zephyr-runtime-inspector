@@ -23,7 +23,7 @@
 
 ### メッセージ
 
-`proto`を5に上げる。`hello`に`trace_buffer`を加える。値はバッファのバイト数で、`CONFIG_ZRI_TRACE`が無効なら`null`。
+`proto`を5に上げる(現在の値は[F01](F01-connection.md)を参照)。`hello`に`trace_buffer`を加える。値はバッファのバイト数で、`CONFIG_ZRI_TRACE`が無効なら`null`。
 
 ```json
 {"type": "hello", "proto": 5, "fw": "0.1.0", "board": "qemu_x86", "zephyr": "4.5.1", "trace_buffer": 16384}
@@ -49,13 +49,13 @@ Agentは、最初の`beat`を待つ間から、この依頼を受け付ける。
 
 `trace`で記録して保存し、`intervals`で保存した記録を調べる。
 
-- `python3 -m zri trace アドレス --save フォルダ [--ms 1000] [--zephyr フォルダ]`
+- `python3 -m zri trace アドレス --save フォルダー [--ms 1000] [--zephyr フォルダー]`
   - 新しいフォルダに、CTFのデータ(`channel0_0`)、その形式を説明する`metadata`、Perfettoで開ける`trace.json`を保存する。フォルダが既にあればエラーにする。
   - `metadata`、変換スクリプト、解読には、`--zephyr`で指定したZephyrのソースを使う([D-020](../decisions.md))。省くと環境変数`ZEPHYR_BASE`を使う。版がFWのZephyrと違えば、記録する前にエラーで終了する。`intervals`では、保存した記録に版の情報がないため確かめない。
   - 記録できた長さ、イベントの件数、次に行うことを表示する。捨てたイベントがあれば、件数と`CONFIG_ZRI_TRACE_BUFFER_SIZE`を表示する。
   - 記録中はTargetが何も送らないので、記録する時間に`--timeout`の値を足した時間まで待つ。
   - FWがトレースに対応していなければ、`CONFIG_ZRI_TRACE=y`を示すエラーで終了する。
-- `python3 -m zri intervals フォルダ スレッド名 [--zephyr フォルダ]`
+- `python3 -m zri intervals フォルダー スレッド名 [--zephyr フォルダー]`
   - スレッドの**実行間隔**の最小、平均、最大と、動き始めた回数を表示する。
   - 最も長い間隔について、待ちが終わって動ける状態になった時刻、そこから動き始めるまでの時間、その間に動いていたスレッドと割り込みを、長い順に表示する。
   - 名前の代わりに、`0x`で始まるIDも指定できる。同じ名前のスレッドが2つ以上あれば、IDを並べたエラーにする。見つからなければ、記録にあるスレッドを並べたエラーにする。

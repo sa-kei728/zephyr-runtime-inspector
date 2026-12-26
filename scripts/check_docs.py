@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that requirements, feature specifications, tests, source files, and links agree.
+"""Check that requirements, feature specifications, acceptance conditions, tests, source files, and links agree.
 
 Usage: python3 scripts/check_docs.py [repository root]
 
@@ -16,6 +16,8 @@ WITHDRAWN = "取り下げ"
 
 REQ_ID = re.compile(r"REQ-\d{3}")
 FEATURE_ID = re.compile(r"F\d{2}")
+CONDITION_ID = re.compile(r"F\d{2}-\d+")
+CONDITION_IN_TEST = re.compile(r"(?<![A-Za-z0-9])[Ff](\d{2})[-_](\d+)(?!\d)")  # F01-2, or f01_2 in a name
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 CODE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
 IGNORED_DIRS = {".git", ".venv", "build", "node_modules"}
@@ -55,7 +57,7 @@ def read_requirements(root, problems):
 
 
 def read_features(root, problems):
-    """Return {feature ID: {"state": str, "reqs": set}}, checking each file."""
+    """Return {feature ID: {"state": str, "reqs": set, "conditions": list, "tests": list}}, checking each file."""
     features = {}
     for path in sorted((root / "docs/features").glob("F*.md")):
         match = FEATURE_ID.match(path.name)
@@ -65,7 +67,8 @@ def read_features(root, problems):
         feature = match.group()
         if feature in features:
             problems.append(f"{path.name}: {feature} is used by two files")
-        fields = {row[0]: row[1] for row in table_rows(path.read_text(encoding="utf-8")) if len(row) == 2}
+        rows = table_rows(path.read_text(encoding="utf-8"))
+        fields = {row[0]: row[1] for row in rows if len(row) == 2}
         state = fields.get("状態", "")
         if state not in STATES:
             problems.append(f"{path.name}: 状態 must be one of {', '.join(STATES)}, found '{state}'")
@@ -77,7 +80,21 @@ def read_features(root, problems):
         if state == "完了" and not tests:
             problems.append(f"{path.name}: 完了 needs at least one test file")
 
-        features[feature] = {"state": state, "reqs": set(REQ_ID.findall(fields.get("対応する要求", "")))}
+        conditions = [row[0] for row in rows if CONDITION_ID.fullmatch(row[0])]
+        for condition in conditions:
+            if not condition.startswith(f"{feature}-"):
+                problems.append(f"{path.name}: {condition} belongs to another feature")
+        for condition in sorted({c for c in conditions if conditions.count(c) > 1}):
+            problems.append(f"{path.name}: {condition} is defined twice")
+        if state == "完了" and not conditions:
+            problems.append(f"{path.name}: 完了 needs at least one acceptance condition")
+
+        features[feature] = {
+            "state": state,
+            "reqs": set(REQ_ID.findall(fields.get("対応する要求", ""))),
+            "conditions": conditions,
+            "tests": [test for test in tests if (root / test).is_file()],
+        }
     return features
 
 
@@ -96,6 +113,23 @@ def check_traceability(requirements, features, problems):
                 problems.append(f"{feature}: {req} has been withdrawn")
             elif feature not in requirements[req]:
                 problems.append(f"requirements.md: {req} does not list {feature}")
+
+
+def check_conditions(root, features, problems):
+    """Check that the tests of a finished feature name its conditions, and that tests name no unknown one."""
+    defined = {condition for spec in features.values() for condition in spec["conditions"]}
+    for feature, spec in features.items():
+        named = set()
+        for test in spec["tests"]:
+            found = CONDITION_IN_TEST.findall((root / test).read_text(encoding="utf-8"))
+            in_test = {f"F{number}-{condition}" for number, condition in found}
+            for condition in sorted(in_test - defined):
+                problems.append(f"{test}: {condition} is not defined in any specification")
+            named |= in_test
+        if spec["state"] == "完了":
+            for condition in spec["conditions"]:
+                if condition not in named:
+                    problems.append(f"{feature}: no test of this feature names {condition}")
 
 
 def check_status(root, features, problems):
@@ -144,6 +178,7 @@ def check(root):
     requirements = read_requirements(root, problems)
     features = read_features(root, problems)
     check_traceability(requirements, features, problems)
+    check_conditions(root, features, problems)
     check_status(root, features, problems)
     check_architecture(root, problems)
     check_links(root, problems)

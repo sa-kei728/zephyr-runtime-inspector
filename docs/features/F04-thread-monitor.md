@@ -23,7 +23,7 @@
 
 ### メッセージ
 
-`proto`を4に上げる。Agentは、最初の`beat`の前と、それぞれの`beat`の直後に次を送る。`CONFIG_ZRI_THREADS`が無効なら送らない。
+`proto`を4に上げる(現在の値は[F01](F01-connection.md)を参照)。Agentは、最初の`beat`の前と、それぞれの`beat`の直後に次を送る。`CONFIG_ZRI_THREADS`が無効なら送らない。
 
 ```json
 {"type": "threads", "cycles": 200944347, "records": 9, "lost": 0}
