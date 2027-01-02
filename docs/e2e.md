@@ -45,6 +45,8 @@ E2E-05の判定は、ほかのテストと同時に動かすと、別の処理�
 | E2E-12 | Perfettoでの記録の表示 | REQ-012, REQ-024 | E2E-04で保存した`trace.json`を、[ui.perfetto.dev](https://ui.perfetto.dev)で開く | `save_thread`が`control_thread`を待たせている様子が見える | 外部のサイトで、こちらに関係なく変わる |
 | E2E-13 | 画面と文書の見やすさ、写真との違い | REQ-022, REQ-049 | READMEとHost側の文書の写真を、今の画面と比べる。文書のサイトを開いて読む | 写真と画面が同じに見える。読みにくいところがない | 見やすさは人が判断する |
 | E2E-14 | 手引きの、変えた手順 | REQ-014 | [手引き](ja/guide/README.md)のうち、前のリリースの後に変えた手順を実行する | 書いてあるとおりに動く | 道具ごとに準備が違い、手で操作する画面もある |
+| E2E-22 | Windows 11で、Pythonなしで使うウィンドウ | REQ-078, REQ-080 | Windows 11で、公開前の`zri-window`のzipを展開し、`zri-window.exe`で、WSL2のQEMUで動く`pipeline`につなぐ | 「接続中」と、CPUの負荷、スレッド、メモリが日本語で見える。閉じると終わる | E2E-11と同じ。偽のTargetを使うテストは、GitHubのWindows Server 2025で自動 |
+| E2E-23 | Windows 11の端末の画面 | REQ-077, REQ-080 | Windows 11の端末で、公開前のzipの`zri top`を、WSL2のQEMUで動く`pipeline`につなぐ。`L`と`q`を押す | E2E-22と同じ値が見える。`L`で言語が切り替わり、`q`で終わる | E2E-11と同じ |
 
 ## 今はできない
 
